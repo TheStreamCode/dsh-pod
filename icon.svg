@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 36 36">
+  <defs>
+    <linearGradient id="dshExpertsBlue" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#5b9bf8"/>
+      <stop offset="1" stop-color="#2f6fe4"/>
+    </linearGradient>
+    <linearGradient id="dshExpertsTeal" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#39c8b8"/>
+      <stop offset="1" stop-color="#138f99"/>
+    </linearGradient>
+    <linearGradient id="dshExpertsAmber" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ffd36a"/>
+      <stop offset="1" stop-color="#ee9b3d"/>
+    </linearGradient>
+    <clipPath id="dshExpertsClipLeft"><circle cx="11.6" cy="13.4" r="8.1"/></clipPath>
+    <clipPath id="dshExpertsClipRight"><circle cx="24.4" cy="13.4" r="8.1"/></clipPath>
+    <clipPath id="dshExpertsClipFront"><circle cx="18" cy="23.4" r="8.3"/></clipPath>
+  </defs>
+  <circle cx="11.6" cy="13.4" r="8.1" fill="url(#dshExpertsBlue)"/>
+  <g clip-path="url(#dshExpertsClipLeft)" fill="#fff" fill-opacity=".93">
+    <circle cx="11.6" cy="11.4" r="2.8"/>
+    <path d="M5.4 20.8c.35-3.05 2.3-4.75 6.2-4.75s5.85 1.7 6.2 4.75Z"/>
+  </g>
+  <circle cx="24.4" cy="13.4" r="8.1" fill="url(#dshExpertsTeal)"/>
+  <g clip-path="url(#dshExpertsClipRight)" fill="#fff" fill-opacity=".93">
+    <circle cx="24.4" cy="11.4" r="2.8"/>
+    <path d="M18.2 20.8c.35-3.05 2.3-4.75 6.2-4.75s5.85 1.7 6.2 4.75Z"/>
+  </g>
+  <circle cx="18" cy="23.4" r="8.3" fill="url(#dshExpertsAmber)"/>
+  <circle cx="18" cy="23.4" r="8.3" fill="none" stroke="#fff" stroke-opacity=".95" stroke-width="1.8"/>
+  <g clip-path="url(#dshExpertsClipFront)" fill="#fff" fill-opacity=".96">
+    <circle cx="18" cy="21.3" r="2.9"/>
+    <path d="M11.6 31.1c.35-3.15 2.4-4.9 6.4-4.9s6.05 1.75 6.4 4.9Z"/>
+  </g>
+</svg>

@@ -1,0 +1,73 @@
+{
+  "name": "@thestreamcode/dsh-pod",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Pod: Experts for DeepSeek Harness. Persistent custom expert agents with direct chats, private memory, opt-in routines, Gaze 3D portraits and native Agent Teams collaboration.",
+  "license": "MIT",
+  "author": "Michael Gasperini",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/TheStreamCode/dsh-pod.git"
+  },
+  "bugs": {
+    "url": "https://github.com/TheStreamCode/dsh-pod/issues"
+  },
+  "homepage": "https://github.com/TheStreamCode/dsh-pod#readme",
+  "keywords": [
+    "deepseek-harness",
+    "dsh",
+    "dsh-plugin",
+    "pod",
+    "experts",
+    "agent-teams"
+  ],
+  "scripts": {
+    "test": "node --test test/avatars.test.js test/client.test.js test/direct.test.js test/service.test.js"
+  },
+  "engines": {
+    "node": ">=24",
+    "dsh": "^0.3.0-rc.4"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "lib",
+    "cordis.patch.yml",
+    "locale",
+    "docs",
+    "icon.svg",
+    "assets/cover.webp",
+    "assets/gaze-3d",
+    "README.md",
+    "test",
+    ".github",
+    "LICENSE"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-renderer",
+        "@deepseek-ai/dsh-client-ui-layout",
+        "@deepseek-ai/dsh-client-ui-sidebar",
+        "@deepseek-ai/dsh-client-ui-conversation",
+        "@deepseek-ai/dsh-client-ui-chat",
+        "@deepseek-ai/dsh-client-locale"
+      ]
+    }
+  }
+}

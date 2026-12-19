@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Pod",
+    "description": "Pod: Experts for DeepSeek Harness. Create custom expert agents with roles, instructions, portraits and optional per-expert models. Group them into teams, recall a team with its slash command, and let its experts work and speak in chat through native Agent Teams and subagents.",
+    "detail": "docs/DETAIL.md"
+  }
+}

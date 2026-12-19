@@ -1,0 +1,4 @@
+- insert:
+    - id: dsh-experts
+      name: '@thestreamcode/dsh-pod'
+      config: {}

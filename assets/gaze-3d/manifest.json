@@ -1,0 +1,208 @@
+{
+  "style": "Gaze 3D",
+  "creator": "DiceBear",
+  "source": "https://www.dicebear.com/styles/gaze-3d/",
+  "license": "CC0 1.0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "animated": true,
+  "background": "transparent",
+  "frames": 0,
+  "api": "https://api.dicebear.com/11.x/gaze-3d/svg",
+  "query": {
+    "animation": "true"
+  },
+  "items": [
+    {
+      "index": 0,
+      "seed": "crew-01",
+      "file": "gaze-3d-01.svg",
+      "bytes": 26370
+    },
+    {
+      "index": 1,
+      "seed": "crew-02",
+      "file": "gaze-3d-02.svg",
+      "bytes": 26140
+    },
+    {
+      "index": 2,
+      "seed": "crew-03",
+      "file": "gaze-3d-03.svg",
+      "bytes": 25211
+    },
+    {
+      "index": 3,
+      "seed": "crew-04",
+      "file": "gaze-3d-04.svg",
+      "bytes": 24196
+    },
+    {
+      "index": 4,
+      "seed": "crew-05",
+      "file": "gaze-3d-05.svg",
+      "bytes": 25762
+    },
+    {
+      "index": 5,
+      "seed": "crew-06",
+      "file": "gaze-3d-06.svg",
+      "bytes": 24226
+    },
+    {
+      "index": 6,
+      "seed": "crew-07",
+      "file": "gaze-3d-07.svg",
+      "bytes": 26129
+    },
+    {
+      "index": 7,
+      "seed": "crew-08",
+      "file": "gaze-3d-08.svg",
+      "bytes": 26032
+    },
+    {
+      "index": 8,
+      "seed": "crew-09",
+      "file": "gaze-3d-09.svg",
+      "bytes": 24352
+    },
+    {
+      "index": 9,
+      "seed": "crew-10",
+      "file": "gaze-3d-10.svg",
+      "bytes": 26122
+    },
+    {
+      "index": 10,
+      "seed": "crew-11",
+      "file": "gaze-3d-11.svg",
+      "bytes": 26324
+    },
+    {
+      "index": 11,
+      "seed": "crew-12",
+      "file": "gaze-3d-12.svg",
+      "bytes": 25675
+    },
+    {
+      "index": 12,
+      "seed": "crew-13",
+      "file": "gaze-3d-13.svg",
+      "bytes": 25903
+    },
+    {
+      "index": 13,
+      "seed": "crew-14",
+      "file": "gaze-3d-14.svg",
+      "bytes": 25026
+    },
+    {
+      "index": 14,
+      "seed": "crew-15",
+      "file": "gaze-3d-15.svg",
+      "bytes": 25669
+    },
+    {
+      "index": 15,
+      "seed": "crew-16",
+      "file": "gaze-3d-16.svg",
+      "bytes": 24845
+    },
+    {
+      "index": 16,
+      "seed": "crew-17",
+      "file": "gaze-3d-17.svg",
+      "bytes": 26031
+    },
+    {
+      "index": 17,
+      "seed": "crew-18",
+      "file": "gaze-3d-18.svg",
+      "bytes": 24236
+    },
+    {
+      "index": 18,
+      "seed": "crew-19",
+      "file": "gaze-3d-19.svg",
+      "bytes": 24242
+    },
+    {
+      "index": 19,
+      "seed": "crew-20",
+      "file": "gaze-3d-20.svg",
+      "bytes": 26164
+    },
+    {
+      "index": 20,
+      "seed": "crew-21",
+      "file": "gaze-3d-21.svg",
+      "bytes": 26265
+    },
+    {
+      "index": 21,
+      "seed": "crew-22",
+      "file": "gaze-3d-22.svg",
+      "bytes": 25764
+    },
+    {
+      "index": 22,
+      "seed": "crew-23",
+      "file": "gaze-3d-23.svg",
+      "bytes": 24269
+    },
+    {
+      "index": 23,
+      "seed": "crew-24",
+      "file": "gaze-3d-24.svg",
+      "bytes": 26129
+    },
+    {
+      "index": 24,
+      "seed": "crew-25",
+      "file": "gaze-3d-25.svg",
+      "bytes": 26104
+    },
+    {
+      "index": 25,
+      "seed": "crew-26",
+      "file": "gaze-3d-26.svg",
+      "bytes": 24802
+    },
+    {
+      "index": 26,
+      "seed": "crew-27",
+      "file": "gaze-3d-27.svg",
+      "bytes": 24809
+    },
+    {
+      "index": 27,
+      "seed": "crew-28",
+      "file": "gaze-3d-28.svg",
+      "bytes": 25825
+    },
+    {
+      "index": 28,
+      "seed": "crew-29",
+      "file": "gaze-3d-29.svg",
+      "bytes": 24407
+    },
+    {
+      "index": 29,
+      "seed": "crew-30",
+      "file": "gaze-3d-30.svg",
+      "bytes": 26025
+    },
+    {
+      "index": 30,
+      "seed": "crew-31",
+      "file": "gaze-3d-31.svg",
+      "bytes": 24198
+    },
+    {
+      "index": 31,
+      "seed": "crew-32",
+      "file": "gaze-3d-32.svg",
+      "bytes": 26244
+    }
+  ]
+}
