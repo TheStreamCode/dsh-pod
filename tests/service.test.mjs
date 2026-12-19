@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { rm } from 'node:fs/promises'
 import test from 'node:test'
-import { createHarness } from './helpers.js'
+import { createHarness } from './helpers.mjs'
 import { ExpertsStore } from '../lib/store.js'
 import { ExpertsService } from '../lib/service.js'
 import { DEFAULTS } from '../lib/constants.js'

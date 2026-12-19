@@ -1,6 +1,6 @@
 {
   "name": "@thestreamcode/dsh-pod",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "type": "module",
   "description": "Pod: Experts for DeepSeek Harness. Persistent custom expert agents with direct chats, private memory, opt-in routines, Gaze 3D portraits and native Agent Teams collaboration.",
   "license": "MIT",
@@ -22,7 +22,9 @@
     "agent-teams"
   ],
   "scripts": {
-    "test": "node --test test/avatars.test.js test/client.test.js test/direct.test.js test/service.test.js"
+    "test": "node --test",
+    "check": "node scripts/check.mjs",
+    "validate": "node scripts/check.mjs && node --test"
   },
   "engines": {
     "node": ">=24",
@@ -41,17 +43,21 @@
   "files": [
     "index.js",
     "client.js",
-    "lib",
+    "lib/*.js",
     "cordis.patch.yml",
-    "locale",
+    "locale/*.json",
     "docs",
     "icon.svg",
     "assets/cover.webp",
     "assets/gaze-3d",
-    "README.md",
-    "test",
+    "scripts",
+    "tests",
     ".github",
-    "LICENSE"
+    "CONTRIBUTING.md",
+    "CHANGELOG.md",
+    "SECURITY.md",
+    "LICENSE",
+    "README.md"
   ],
   "dsh": {
     "bundle": {

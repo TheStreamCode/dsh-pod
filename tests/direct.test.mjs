@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { sanitizeStoredState } from '../lib/validation.js'
-import { createHarness } from './helpers.js'
+import { createHarness } from './helpers.mjs'
 
 function sectionFor(agent, name) {
   return agent.events.find(event => event.type === 'section' && event.definition.name === name)?.definition

@@ -1,0 +1,86 @@
+name: Bug report
+description: Report a problem with Pod on DeepSeek Harness.
+title: "[Bug]: "
+labels:
+  - bug
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting an issue. Please include enough detail to reproduce it in a clean DSH profile.
+        Do not paste real expert instructions, memory notes, chat transcripts, routine prompts, workspace paths, credentials or private screenshots; use synthetic examples and redact anything personal.
+  - type: input
+    id: dsh-version
+    attributes:
+      label: DeepSeek Harness version
+      description: Find this in DSH Settings or the About dialog.
+      placeholder: 0.3.0-rc.4
+    validations:
+      required: true
+  - type: dropdown
+    id: host
+    attributes:
+      label: DSH host and operating system
+      options:
+        - Desktop on Windows
+        - Desktop on macOS
+        - Desktop on Linux
+        - Web client
+        - Other
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Pod page or expert and team editor
+        - AI expert draft generation
+        - Direct expert chat
+        - Expert memory
+        - Routines
+        - Teams, slash commands or @mentions
+        - Delegation, Agent Teams or subagents
+        - Expert message rendering or team dock
+        - Gaze 3D portraits or avatar import
+        - Storage or configuration
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: What happened
+      description: Describe the visible problem and where it appears on the Pod page, in chat, in the team dock or in the plugin store.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Enable Pod in Plugins
+        2. Create a synthetic expert or open its direct chat
+        3. Observe ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Screenshots or diagnostics
+      description: Optional. Use synthetic experts, chats and prompts only; remove private data before attaching anything.
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checks
+      options:
+        - label: I searched existing issues for the same problem.
+          required: true
+        - label: I removed real expert instructions, memory notes, chat transcripts, routine prompts, credentials and session data from anything attached.
+          required: true
