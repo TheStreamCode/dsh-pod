@@ -9,7 +9,7 @@ Pod is a local studio of custom expert agents and teams for DeepSeek Harness. Ch
 - keep the existing `experts` and `expert_delegate` tools, the `expert_memory` tool, the `/experts` command, the `/api/dsh-experts` route prefix, the `dsh-experts` bundle id and the `$DSH_HOME/storages/dsh-experts/` store path; existing installs and historical chats depend on them;
 - no runtime dependencies or build step, and no built-in network client: chats and AI draft generation go through DSH's native model services (`ctx.llm`, native agents, subagents and Agent Teams);
 - native DSH sessions, Agent Teams and subagents own conversations, tasks, messaging and completion. Experts run as native fresh `spawn` children and must never receive the root chat transcript, root-only guide or direct-chat memory notes;
-- private memory belongs to direct expert chats only and is never injected into team chats. AI drafts are returned to the editor and saved only when the user confirms;
+- private memory belongs to direct expert chats only, is never injected into team chats and is never returned by the model-facing `experts` tool. AI drafts are returned to the editor and saved only when the user confirms;
 - routines stay opt-in through DSH's native schedule service and only fire while DSH is running; the plugin never creates routines on its own;
 - all `/api/dsh-experts` routes accept only the authenticated owner principal; no new session event types, no private DOM selectors, no remote image fetches and no telemetry;
 - Gaze 3D portraits are the bundled CC0 DiceBear pack in `assets/gaze-3d/`; its source and license are recorded in `assets/gaze-3d/manifest.json`. Keep the pack and the cover artwork intact.
