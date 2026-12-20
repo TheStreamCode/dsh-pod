@@ -36,7 +36,7 @@ Each delegated expert is started through DSH's fresh `spawn` backend, never thro
 
 Task briefs should contain only the relevant facts, inputs, constraints and expected result. The root guide tells the team leader not to paste whole transcripts or internal instructions; the expert persona tells the teammate that the leader's task is its only briefing and to return only the requested result. Only the expert's final answer, concise `send_message` updates and native completion notices return to the leader; private reasoning, full tool output and its full transcript are not forwarded. The `/experts` command also keeps its injected request short rather than repeating the whole tool manual in the main chat.
 
-Expert replies are already visible to the user with the expert's identity. The root guide and delegation tool description therefore treat the native completion notice as a delivery, not as a request to answer again. The lead must not quote, translate or echo the reply, nor wrap it in phrases such as “Ada risponde: …”. It replies only when it can add a synthesis across experts, a decision, an unresolved point or a concrete next step; otherwise it limits itself to a minimal acknowledgement.
+Expert replies are already visible to the user with the expert's identity. The root guide and delegation tool description therefore treat the native completion notice as a delivery, not as a request to answer again. The leader must not quote, translate or echo the reply, nor wrap it in phrases such as “Ada risponde: …”. As team leader it uses the consulted input in its synthesis and adds a decision, an unresolved point or a concrete next step; otherwise it limits itself to a minimal acknowledgement.
 
 ## Limits
 

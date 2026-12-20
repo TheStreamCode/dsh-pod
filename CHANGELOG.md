@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project uses [Semantic Versioning](https://semver.org/).
 
+## [1.4.1] - 2026-12-20
+
+### Fixed
+
+- Aligned the remaining detail-guide and model-routing wording with the selected team leader: replies are synthesized by that leader, and delegated experts without a pin follow the team leader's current model.
+
 ## [1.4.0] - 2026-12-20
 
 ### Changed

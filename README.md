@@ -12,7 +12,7 @@
 
 | | |
 | --- | --- |
-| Package | `@thestreamcode/dsh-pod` 1.4.0 |
+| Package | `@thestreamcode/dsh-pod` 1.4.1 |
 | Distribution | npm (`@thestreamcode/dsh-pod`), with GitHub and source fallbacks |
 | Type | DeepSeek Harness Host + Client plugin bundle |
 | Verified with | DSH `0.3.0-rc.4` Desktop on Windows 11 |
@@ -99,7 +99,7 @@ In a team chat, expert replies appear when they send a message or finish, not to
 
 ## Models
 
-Each expert follows the model selected in chat by default. You can pin a different model from the DSH model catalog in the expert editor. The model selector is grouped by provider and flags a saved model that is no longer offered instead of deleting it; you can switch back to the chat model or choose another. A pinned model uses only the model's default reasoning effort. A new direct chat inherits the current default chat model selection when the expert has no pinned model; a delegated expert without a pin follows the lead's current provider, model and reasoning effort on each delegation.
+Each expert follows the model selected in chat by default. You can pin a different model from the DSH model catalog in the expert editor. The model selector is grouped by provider and flags a saved model that is no longer offered instead of deleting it; you can switch back to the chat model or choose another. A pinned model uses only the model's default reasoning effort. A new direct chat inherits the current default chat model selection when the expert has no pinned model; a delegated expert without a pin follows the team leader's current provider, model and reasoning effort on each delegation.
 
 Pinned models are validated against the DSH catalog when saved and before delegation. The owner UI can pin any model listed by DSH. A pinned model chosen by an agent through the `experts` tool must be an allowed route in DSH's subagent model selection; otherwise the tool asks the user to pin it from the Pod page. AI draft generation always uses the current default chat model, never an expert's pinned model.
 

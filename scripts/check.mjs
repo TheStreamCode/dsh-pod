@@ -10,7 +10,7 @@ const pkg = JSON.parse(read('package.json'))
 const REPO = 'TheStreamCode/dsh-pod'
 
 assert.equal(pkg.name, '@thestreamcode/dsh-pod')
-assert.equal(pkg.version, '1.4.0')
+assert.equal(pkg.version, '1.4.1')
 assert.equal(pkg.type, 'module')
 assert.equal(pkg.license, 'MIT')
 assert.equal(pkg.author, 'Michael Gasperini')
@@ -266,7 +266,7 @@ for (const heading of ['At a glance', 'Requirements and compatibility', 'Install
   assert.ok(readme.includes(`## ${heading}`), `README section: ${heading}`)
 }
 for (const phrase of [
-  '@thestreamcode/dsh-pod` 1.4.0',
+  '@thestreamcode/dsh-pod` 1.4.1',
   'DSH `0.3.0-rc.4` Desktop on Windows 11',
   '$DSH_HOME/storages/dsh-experts/',
   'Node.js 24',
@@ -306,6 +306,7 @@ assert.ok(changelog.includes('[Keep a Changelog](https://keepachangelog.com/en/1
 assert.ok(changelog.includes('[Semantic Versioning](https://semver.org/)'))
 assert.match(changelog, /^## \[1\.2\.0\] - 2026-12-20$/m)
 assert.match(changelog, /^## \[1\.4\.0\] - 2026-12-20$/m)
+assert.match(changelog, /^## \[1\.4\.1\] - 2026-12-20$/m)
 assert.match(changelog, /^## \[1\.3\.0\] - 2026-12-20$/m)
 assert.match(changelog, /^## \[1\.1\.0\] - 2026-12-20$/m)
 assert.match(changelog, /^## \[1\.0\.1\] - 2026-12-20$/m)
