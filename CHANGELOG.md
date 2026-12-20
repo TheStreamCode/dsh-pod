@@ -2,6 +2,18 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project uses [Semantic Versioning](https://semver.org/).
 
+## [1.3.0] - 2026-12-20
+
+### Added
+
+- Teams now have a chosen leader: pick any team member with the **Leader** radio control in the team editor. The selected expert answers plain team-chat messages with its working instructions and can consult other members with `expert_delegate` before replying.
+- The leader is marked with a simple crown badge and name on replies, in the active-team dock and on the Pod dashboard.
+- A chat can consult multiple members sequentially, with one active expert at a time.
+
+### Changed
+
+- Replaced the fixed one-distinct-expert-per-chat rule with the one-active-expert rule. Wait for the active expert to finish before consulting another; reuse the same teammate for follow-ups.
+
 ## [1.2.0] - 2026-12-20
 
 ### Added

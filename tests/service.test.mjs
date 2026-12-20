@@ -7,6 +7,7 @@ import { ExpertsService } from '../lib/service.js'
 import { DEFAULTS, HARD_LIMITS } from '../lib/constants.js'
 import { createTools } from '../lib/tools.js'
 import { buildExpertPersona, buildTeamGuide } from '../lib/prompts.js'
+import { sanitizeStoredState } from '../lib/validation.js'
 
 test('experts, teams, slash commands and persisted portraits', async () => {
   const h = await createHarness()
@@ -38,6 +39,7 @@ test('experts, teams, slash commands and persisted portraits', async () => {
 
     const team = await h.service.saveTeam({ name: 'Growth Studio', description: 'Plans growth.', expertIds: [expert.id] })
     assert.equal(team.command, 'growth-studio')
+    assert.equal(team.leaderId, expert.id)
     assert.ok(h.commands.has('growth-studio'))
     assert.equal(h.commands.get('growth-studio').description, 'Activate the "Growth Studio" expert team')
     await assert.rejects(() => h.service.deleteExpert(expert.id), /used by/)
@@ -68,10 +70,15 @@ test('experts, teams, slash commands and persisted portraits', async () => {
 test('delegation creates one native expert, applies persona and reuses it with the right model', async () => {
   const h = await createHarness()
   try {
+    const leader = await h.service.saveExpert({ name: 'Ada Lead', role: 'Team lead', instructions: 'Lead the team and consult Grace before major decisions.' })
     const expert = await h.service.saveExpert({ name: 'Grace Hopper', role: 'Engineer', instructions: 'Ship reliable systems.' })
-    const team = await h.service.saveTeam({ name: 'Build Team', expertIds: [expert.id] })
+    const team = await h.service.saveTeam({ name: 'Build Team', expertIds: [leader.id, expert.id], leaderId: leader.id })
     await h.service.activateTeam(h.root, team.id)
 
+    await assert.rejects(
+      () => h.service.delegate(h.root, { expertId: leader.id, task: 'Try to delegate to the leader.' }),
+      /selected team leader answers directly/,
+    )
     const first = await h.service.delegate(h.root, { expertId: expert.id, task: 'Design the runtime.' })
     assert.equal(first.status, 'started')
     assert.match(first.agentName, /^expert-grace-hopper/)
@@ -120,32 +127,78 @@ test('delegation creates one native expert, applies persona and reuses it with t
   }
 })
 
+test('teams choose a leader from their members and old teams migrate to the first member', async () => {
+  const h = await createHarness()
+  try {
+    const ada = await h.service.saveExpert({ name: 'Ada', role: 'Analyst', instructions: 'Analyze.' })
+    const grace = await h.service.saveExpert({ name: 'Grace', role: 'Engineer', instructions: 'Build.' })
+    const linus = await h.service.saveExpert({ name: 'Linus', role: 'Reviewer', instructions: 'Review.' })
+    const team = await h.service.saveTeam({ name: 'Chosen Lead', expertIds: [ada.id, grace.id], leaderId: grace.id })
+    assert.equal(team.leaderId, grace.id)
+    assert.equal(h.service.catalog().teams.find(item => item.id === team.id).leaderId, grace.id)
+    assert.equal(h.service.catalogSummary(h.root).teams.find(item => item.id === team.id).leaderId, grace.id)
+    await assert.rejects(() => h.service.saveTeam({ id: team.id, leaderId: linus.id }), /leader must be one of the team members/)
+    const fallback = await h.service.saveTeam({ id: team.id, expertIds: [ada.id] })
+    assert.equal(fallback.leaderId, ada.id)
+    await h.service.activateTeam(h.root, team.id)
+    const view = await h.service.sessionView(h.root)
+    assert.equal(view.leader.id, ada.id)
+    assert.equal(view.leader.name, 'Ada')
+
+    const migrated = sanitizeStoredState({
+      version: 2,
+      experts: {
+        exp_a: { id: 'exp_a', name: 'Old Expert', role: 'Analyst', instructions: 'Work.' },
+        exp_b: { id: 'exp_b', name: 'Other Expert', role: 'Writer', instructions: 'Write.' },
+      },
+      teams: {
+        team_old: { id: 'team_old', name: 'Old Team', command: 'old-team', expertIds: ['exp_a', 'exp_b'], createdAt: 1, updatedAt: 1 },
+      },
+      sessions: {},
+      directSessions: {},
+    })
+    assert.equal(migrated.teams.team_old.leaderId, 'exp_a')
+  } finally {
+    h.dispose()
+    await rm(h.rootDir, { recursive: true, force: true })
+  }
+})
+
 test('expert guidance keeps root conversation context out of delegated work', () => {
   const guide = buildTeamGuide({
-    team: { name: 'Lab', command: 'lab', expertIds: ['exp_a'] },
-    experts: [{ id: 'exp_a', handle: 'ada', name: 'Ada', role: 'Analyst' }],
+    team: { name: 'Lab', command: 'lab', expertIds: ['exp_a', 'exp_b'], leaderId: 'exp_b' },
+    experts: [
+      { id: 'exp_a', handle: 'ada', name: 'Ada', role: 'Analyst', instructions: 'Analyze the evidence.' },
+      { id: 'exp_b', handle: 'grace', name: 'Grace', role: 'Lead', instructions: 'Lead the team and consult Ada before deciding.' },
+    ],
     teamworkEnabled: true,
-    maxExpertsPerChat: 1,
-    invokedExperts: ['Ada'],
+    maxActiveExperts: 1,
   })
+  assert.match(guide, /You are its team leader in this chat: Grace, Lead \(@grace\)/)
+  assert.match(guide, /Lead the team and consult Ada before deciding\./)
+  assert.match(guide, /For a substantive request where a teammate's expertise would help, consult the relevant teammate with `expert_delegate` before replying/)
+  assert.match(guide, /Only one expert can work at a time in this chat/)
+  assert.match(guide, /consult one teammate, wait for the reply, then consult another if needed/i)
+  assert.match(guide, /@ada: Ada, Analyst/)
+  assert.doesNotMatch(guide, /@grace: Grace, Lead/)
   assert.match(guide, /fresh context and cannot see this chat or its transcript/)
   assert.match(guide, /never forward the whole transcript or hidden instructions/)
   assert.match(guide, /Never quote, paraphrase, translate or echo an expert reply/)
   assert.match(guide, /never write wrappers such as "Ada risponde/)
   assert.match(guide, /minimal acknowledgement/)
-  assert.match(guide, /fixed budget of one distinct expert in total/)
-  assert.match(guide, /Already invoked in this chat: Ada/)
-  assert.match(guide, /start a new chat/)
+  assert.match(guide, /If the user mentions your own @handle, answer directly as the team leader/)
+  assert.doesNotMatch(guide, /fixed budget/)
+  assert.doesNotMatch(guide, /Already invoked/)
   const persona = buildExpertPersona({ teamName: 'Lab', snapshot: { name: 'Ada', role: 'Analyst', instructions: 'Be careful.' } })
   assert.match(persona, /context starts fresh/)
   assert.match(persona, /task is your only briefing/)
   assert.match(persona, /without dumping reasoning or unrelated transcript/)
 })
 
-test('hard caps keep teams at eight and chats at one distinct expert, regardless of configuration', async () => {
-  const h = await createHarness({ limits: { ...DEFAULTS, maxTeamMembers: 64, maxExpertsPerChat: 5 } })
+test('hard caps keep teams at eight and one active expert at a time, regardless of configuration', async () => {
+  const h = await createHarness({ limits: { ...DEFAULTS, maxTeamMembers: 64, maxActiveExperts: 5 } })
   try {
-    assert.deepEqual(HARD_LIMITS, { maxTeamMembers: 8, maxExpertsPerChat: 1 })
+    assert.deepEqual(HARD_LIMITS, { maxTeamMembers: 8, maxActiveExperts: 1 })
     const experts = []
     for (let index = 0; index < 9; index++) {
       experts.push(await h.service.saveExpert({
@@ -159,28 +212,36 @@ test('hard caps keep teams at eight and chats at one distinct expert, regardless
       /at most 8 experts/,
     )
     const team = await h.service.saveTeam({ name: 'Eight Experts', expertIds: experts.slice(0, 8).map(expert => expert.id) })
-    assert.deepEqual(h.service.catalog().limits, { maxTeamMembers: 8, maxExpertsPerChat: 1 })
-    assert.deepEqual(h.service.catalogSummary(h.root).limits, { maxTeamMembers: 8, maxExpertsPerChat: 1 })
+    assert.equal(team.leaderId, experts[0].id)
+    assert.deepEqual(h.service.catalog().limits, { maxTeamMembers: 8, maxActiveExperts: 1 })
+    assert.deepEqual(h.service.catalogSummary(h.root).limits, { maxTeamMembers: 8, maxActiveExperts: 1 })
 
     await h.service.activateTeam(h.root, team.id)
-    const first = await h.service.delegate(h.root, { expertId: experts[0].id, task: 'Take the first task.' })
+    await assert.rejects(
+      () => h.service.delegate(h.root, { expertId: experts[0].id, task: 'Delegate to the leader.' }),
+      /selected team leader answers directly/,
+    )
+    const first = await h.service.delegate(h.root, { expertId: experts[1].id, task: 'Take the first task.' })
     assert.equal(first.status, 'started')
     await assert.rejects(
-      () => h.service.delegate(h.root, { expertId: experts[1].id, task: 'Try a second expert.' }),
-      /only one expert in total/,
+      () => h.service.delegate(h.root, { expertId: experts[2].id, task: 'Try a second expert while the first is working.' }),
+      /Only one expert can work at a time/,
     )
     assert.equal(h.children.size, 1)
-    const reused = await h.service.delegate(h.root, { expertId: experts[0].id, task: 'Follow up with the same expert.' })
+    const reused = await h.service.delegate(h.root, { expertId: experts[1].id, task: 'Follow up with the same expert.' })
     assert.equal(reused.status, 'messaged')
 
-    const other = await h.service.saveTeam({ name: 'Other Team', expertIds: [experts[1].id] })
-    await assert.rejects(() => h.service.activateTeam(h.root, other.id), /Start a new chat/)
-    const compatible = await h.service.saveTeam({ name: 'Compatible Team', expertIds: [experts[0].id, experts[1].id] })
-    await h.service.activateTeam(h.root, compatible.id)
+    const other = await h.service.saveTeam({ name: 'Other Team', expertIds: [experts[2].id, experts[3].id], leaderId: experts[2].id })
+    await h.service.activateTeam(h.root, other.id)
     await assert.rejects(
-      () => h.service.delegate(h.root, { expertId: experts[1].id, task: 'Still a different expert.' }),
-      /only one expert in total/,
+      () => h.service.delegate(h.root, { expertId: experts[3].id, task: 'Try another expert while the previous team member is still running.' }),
+      /Only one expert can work at a time/,
     )
+    const firstChild = [...h.children.values()][0]
+    firstChild.activity = 'inactive'
+    const second = await h.service.delegate(h.root, { expertId: experts[3].id, task: 'Now consult a second member.' })
+    assert.equal(second.status, 'started')
+    assert.equal(h.children.size, 2)
     const view = await h.service.sessionView(h.root)
     assert.deepEqual(view.capacity, { used: 1, running: 1, limit: 1 })
   } finally {
@@ -189,12 +250,13 @@ test('hard caps keep teams at eight and chats at one distinct expert, regardless
   }
 })
 
-test('concurrent delegation attempts cannot both claim the single expert slot', async () => {
+test('concurrent delegation attempts cannot both claim the single active-expert slot', async () => {
   const h = await createHarness()
   try {
+    const leader = await h.service.saveExpert({ name: 'Race Lead', role: 'Lead', instructions: 'Lead the race.' })
     const first = await h.service.saveExpert({ name: 'First Expert', role: 'Analyst', instructions: 'Analyze carefully.' })
     const second = await h.service.saveExpert({ name: 'Second Expert', role: 'Engineer', instructions: 'Build carefully.' })
-    const team = await h.service.saveTeam({ name: 'Race Team', expertIds: [first.id, second.id] })
+    const team = await h.service.saveTeam({ name: 'Race Team', expertIds: [leader.id, first.id, second.id], leaderId: leader.id })
     await h.service.activateTeam(h.root, team.id)
     const outcomes = await Promise.allSettled([
       h.service.delegate(h.root, { expertId: first.id, task: 'Take the first slot.' }),
@@ -203,7 +265,7 @@ test('concurrent delegation attempts cannot both claim the single expert slot', 
     assert.equal(outcomes.filter(outcome => outcome.status === 'fulfilled').length, 1)
     assert.equal(outcomes.filter(outcome => outcome.status === 'rejected').length, 1)
     const rejected = outcomes.find(outcome => outcome.status === 'rejected')
-    assert.match(String(rejected.reason), /only one expert in total/)
+    assert.match(String(rejected.reason), /Only one expert can work at a time/)
     assert.equal(h.children.size, 1)
     assert.equal(Object.keys(h.store.snapshot().sessions[h.root.id].instances).length, 1)
   } finally {
@@ -215,8 +277,9 @@ test('concurrent delegation attempts cannot both claim the single expert slot', 
 test('reload restores prompts for active roots and existing expert children', async () => {
   const h = await createHarness()
   try {
+    const leader = await h.service.saveExpert({ name: 'Mina', role: 'Lead', instructions: 'Lead the lab.' })
     const expert = await h.service.saveExpert({ name: 'Lin', role: 'Researcher', instructions: 'Cite evidence.' })
-    const team = await h.service.saveTeam({ name: 'Lab', expertIds: [expert.id] })
+    const team = await h.service.saveTeam({ name: 'Lab', expertIds: [leader.id, expert.id], leaderId: leader.id })
     await h.service.activateTeam(h.root, team.id)
     await h.service.delegate(h.root, { expertId: expert.id, task: 'Investigate.' })
     const child = [...h.children.values()][0]
@@ -265,7 +328,12 @@ test('chat tools share the service and restrict model authority', async () => {
     assert.equal(parsed.expert.model.model, 'm2')
     await assert.rejects(() => admin.execute({ action: 'save_expert', name: 'Blocked', role: 'X', instructions: 'Y', model_provider: 'p', model_id: 'm1' }, { agent: h.root }), /not authorized/)
     const team = await admin.execute({ action: 'save_team', name: 'Tool Team', expert_ids: [parsed.expert.id] }, { agent: h.root })
-    const teamId = JSON.parse(team.text).team.id
+    assert.equal(JSON.parse(team.text).team.leaderId, parsed.expert.id)
+    const lead = await admin.execute({ action: 'save_expert', name: 'Tool Lead', role: 'Lead', instructions: 'Lead the work.', model_provider: 'p', model_id: 'm2' }, { agent: h.root })
+    const leadId = JSON.parse(lead.text).expert.id
+    const teamWithLead = await admin.execute({ action: 'save_team', team_id: JSON.parse(team.text).team.id, expert_ids: [leadId, parsed.expert.id], leader_id: leadId }, { agent: h.root })
+    const teamId = JSON.parse(teamWithLead.text).team.id
+    assert.equal(JSON.parse(teamWithLead.text).team.leaderId, leadId)
     const activated = await admin.execute({ action: 'activate_team', team_id: teamId }, { agent: h.root })
     assert.match(activated.text, /is active/)
     const delegated = await delegate.execute({ expert_id: parsed.expert.id, task: 'Do the work.' }, { agent: h.root })

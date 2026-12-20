@@ -10,7 +10,7 @@ const pkg = JSON.parse(read('package.json'))
 const REPO = 'TheStreamCode/dsh-pod'
 
 assert.equal(pkg.name, '@thestreamcode/dsh-pod')
-assert.equal(pkg.version, '1.2.0')
+assert.equal(pkg.version, '1.3.0')
 assert.equal(pkg.type, 'module')
 assert.equal(pkg.license, 'MIT')
 assert.equal(pkg.author, 'Michael Gasperini')
@@ -126,7 +126,7 @@ assert.equal(constants.DEFAULTS.spawnProvider, 'spawn')
 assert.equal(constants.DEFAULTS.maxExperts, 100)
 assert.equal(constants.DEFAULTS.maxTeams, 50)
 assert.equal('maxTeamMembers' in constants.DEFAULTS, false, 'team size is not configurable')
-assert.deepEqual(constants.HARD_LIMITS, { maxTeamMembers: 8, maxExpertsPerChat: 1 })
+assert.deepEqual(constants.HARD_LIMITS, { maxTeamMembers: 8, maxActiveExperts: 1 })
 assert.equal(constants.DEFAULTS.maxInstructionsChars, 12000)
 assert.equal(constants.DEFAULTS.maxMemoryNotes, 50)
 assert.equal(constants.DEFAULTS.maxMemoryChars, 500)
@@ -264,7 +264,7 @@ for (const heading of ['At a glance', 'Requirements and compatibility', 'Install
   assert.ok(readme.includes(`## ${heading}`), `README section: ${heading}`)
 }
 for (const phrase of [
-  '@thestreamcode/dsh-pod` 1.2.0',
+  '@thestreamcode/dsh-pod` 1.3.0',
   'DSH `0.3.0-rc.4` Desktop on Windows 11',
   '$DSH_HOME/storages/dsh-experts/',
   'Node.js 24',
@@ -288,9 +288,9 @@ for (const phrase of [
   'https://github.com/TheStreamCode/dsh-muse-code',
   'https://github.com/TheStreamCode/deepseek-harness-theme-abyssal-whale',
   'at most 8 experts',
-  'one distinct expert in total',
-  'Team leader: Lead agent',
-  'Team leader · Lead agent',
+  'only one expert can be active at a time',
+  'choose the team leader',
+  'crown icon',
 ]) {
   assert.ok(readme.includes(phrase), `README covers: ${phrase}`)
 }
@@ -300,6 +300,7 @@ assert.match(changelog, /^# Changelog\n/)
 assert.ok(changelog.includes('[Keep a Changelog](https://keepachangelog.com/en/1.1.0/)'))
 assert.ok(changelog.includes('[Semantic Versioning](https://semver.org/)'))
 assert.match(changelog, /^## \[1\.2\.0\] - 2026-12-20$/m)
+assert.match(changelog, /^## \[1\.3\.0\] - 2026-12-20$/m)
 assert.match(changelog, /^## \[1\.1\.0\] - 2026-12-20$/m)
 assert.match(changelog, /^## \[1\.0\.1\] - 2026-12-20$/m)
 assert.match(changelog, /^## \[1\.0\.0\] - 2026-12-19$/m)

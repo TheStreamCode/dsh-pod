@@ -27,7 +27,10 @@ window.__ModuleLoader__.load({
       if (!sessionId) return
       const previous = sessionViewCache.get(sessionId)
       sessionViewCache.set(sessionId, view)
+      const previousLeader = previous?.leader ? `${previous.leader.id}:${previous.leader.name}:${previous.leader.role}` : ''
+      const nextLeader = view?.leader ? `${view.leader.id}:${view.leader.name}:${view.leader.role}` : ''
       if (previous?.activeTeamId === view?.activeTeamId && previous?.isRoot === view?.isRoot
+        && previousLeader === nextLeader
         && Boolean(previous?.direct?.expert) === Boolean(view?.direct?.expert)) return
       for (const listener of [...sessionViewListeners]) {
         try { listener(sessionId) } catch { /* a leader badge cannot break the chat */ }
@@ -144,6 +147,9 @@ window.__ModuleLoader__.load({
       'editor.membersHint': 'Select up to {limit} experts for this team.',
       'editor.membersCount': '{count}/{limit} selected',
       'editor.membersLimit': 'A team can contain at most {limit} experts.',
+      'editor.leader': 'Leader',
+      'editor.leaderHint': 'The leader answers plain messages in the team chat and can consult the other members before replying. Choose one team member as leader.',
+      'editor.leaderRequired': 'Choose a leader for this team.',
       'editor.noExperts': 'Create an expert first, then add it to the team.',
       'editor.close': 'Close',
       'editor.required': 'Name, role and instructions are required.',
@@ -212,11 +218,9 @@ window.__ModuleLoader__.load({
       'dock.memory': 'Memory',
       'dock.pinnedModel': 'Pinned model',
       'dock.ready': 'Ready',
-      'dock.capacity': '{used}/{limit} expert used',
-      'dock.leader': 'Team leader: Lead agent',
+      'dock.capacity': '{used}/{limit} active',
       'dock.loadError': 'The expert team status is unavailable.',
-      'leader.badge': 'Team leader · Lead agent',
-      'leader.title': 'Answered by the native DSH lead agent. It leads the team and answers by default; mention an expert with @ to ask them directly.',
+      'leader.title': 'Team leader: {name}, {role}. This leader answers plain messages and can consult the other members before replying; mention a member with @ to ask them directly.',
       'mention.teamsGroup': 'Teams',
       'mention.teamDescription': '{count}/{limit} experts',
       'mention.teamActive': 'active',
@@ -679,7 +683,9 @@ window.__ModuleLoader__.load({
 .dx-team-body { min-width:0; }
 .dx-team-members { display:flex; flex-wrap:wrap; gap:8px 14px; align-items:center; }
 .dx-member { display:inline-flex; align-items:center; gap:7px; min-width:0; color:var(--dsw-alias-label-secondary); font-size:12px; }
-.dx-member span:last-child { max-width:150px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.dx-member-name { max-width:150px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.dx-member-leader { color:var(--dsw-alias-label-primary); font-weight:600; }
+.dx-member-leader svg { flex:none; color:var(--dsw-alias-brand-primary); }
 .dx-team-side { display:flex; flex-direction:column; align-items:flex-end; justify-content:space-between; gap:14px; }
 .dx-team-avatars { display:flex; padding-right:2px; }
 .dx-team-avatars .dx-avatar { margin-right:-9px; box-shadow:0 0 0 2px var(--dsw-alias-bg-layer-1); background:var(--dsw-alias-bg-layer-2); }
@@ -801,9 +807,15 @@ window.__ModuleLoader__.load({
 .dx-file { position:relative; overflow:hidden; display:inline-flex; align-items:center; justify-content:center; }
 .dx-file input { position:absolute; inset:0; opacity:0; cursor:pointer; width:100%; height:100%; }
 .dx-checks { display:flex; flex-direction:column; gap:6px; max-height:220px; overflow-y:auto; padding:5px; border:1px solid var(--dsw-alias-border-l1); border-radius:12px; background:var(--dsw-alias-bg-layer-1); }
-.dx-check { display:flex; align-items:center; gap:10px; padding:8px 9px; border-radius:9px; cursor:pointer; }
+.dx-check { display:flex; align-items:center; gap:10px; padding:8px 9px; border-radius:9px; }
 .dx-check:hover { background:var(--dsw-alias-interactive-bg-hover); }
 .dx-check input { accent-color:var(--dsw-alias-brand-primary); width:15px; height:15px; flex:none; }
+.dx-check-select { display:flex; align-items:center; gap:10px; flex:1; min-width:0; cursor:pointer; }
+.dx-check-leader { background:color-mix(in srgb,var(--dsw-alias-brand-primary) 7%,transparent); }
+.dx-leader-choice { display:inline-flex; align-items:center; gap:4px; flex:none; padding:3px 6px; border:1px solid transparent; border-radius:999px; cursor:pointer; color:var(--dsw-alias-label-secondary); font-size:11px; line-height:1; white-space:nowrap; }
+.dx-leader-choice svg { color:var(--dsw-alias-brand-primary); }
+.dx-check-leader .dx-leader-choice { border-color:var(--dsw-alias-border-l1); color:var(--dsw-alias-label-primary); }
+.dx-leader-hint { margin-top:2px; }
 .dx-check-copy { min-width:0; display:flex; flex-direction:column; }
 .dx-check-name { font-size:13px; font-weight:560; }
 .dx-check-role { font-size:11.5px; color:var(--dsw-alias-label-secondary); }
@@ -813,9 +825,10 @@ window.__ModuleLoader__.load({
 .dx-dock-label > svg { flex:none; opacity:.75; }
 .dx-dock-name { font-size:12px; line-height:20px; font-weight:600; color:var(--dsw-alias-label-primary); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:190px; }
 .dx-dock-command { font:500 10.5px ui-monospace,SFMono-Regular,Consolas,monospace; color:var(--dsw-alias-label-tertiary); white-space:nowrap; }
-.dx-dock-leader { display:inline-flex; align-items:center; gap:5px; height:20px; padding:0 7px 0 4px; border:1px solid var(--dsw-alias-border-l1); border-radius:999px; color:var(--dsw-alias-label-secondary); font-size:10.5px; font-weight:550; line-height:1; white-space:nowrap; }
-.dx-lead-glyph { display:inline-flex; align-items:center; justify-content:center; flex:none; width:15px; height:15px; border-radius:50%; background:var(--dsw-alias-brand-primary); color:var(--dsw-alias-label-on-color,#fff); font-size:9px; font-weight:700; line-height:1; }
+.dx-dock-leader { display:inline-flex; align-items:center; gap:4px; height:20px; padding:0 6px; border-radius:999px; color:var(--dsw-alias-label-secondary); font-size:10.5px; font-weight:600; line-height:1; white-space:nowrap; }
+.dx-dock-leader svg { flex:none; color:var(--dsw-alias-brand-primary); }
 .dx-lead-tag { box-sizing:border-box; display:inline-flex; align-items:center; gap:5px; height:22px; padding:0 8px 0 5px; border:1px solid var(--dsw-alias-border-l1); border-radius:999px; background:color-mix(in srgb,var(--dsw-alias-brand-primary) 8%,transparent); color:var(--dsw-alias-label-secondary); font:inherit; font-size:11px; line-height:1; white-space:nowrap; user-select:none; }
+.dx-lead-tag svg { flex:none; color:var(--dsw-alias-brand-primary); }
 .dx-dock-people { display:flex; align-items:center; gap:5px; min-width:0; }
 .dx-dock-avatars { display:flex; align-items:center; padding-left:1px; }
 .dx-dock-avatar-wrap { position:relative; display:inline-flex; margin-left:-5px; }
@@ -911,6 +924,12 @@ window.__ModuleLoader__.load({
         h('path', { d: 'M3 19c.4-3.1 2.3-4.7 5.5-4.7S13.6 15.9 14 19', stroke: 'currentColor', strokeWidth: 1.5, strokeLinecap: 'round' }),
         h('circle', { cx: 16.3, cy: 10.3, r: 2.4, stroke: 'currentColor', strokeWidth: 1.5 }),
         h('path', { d: 'M15.3 15.2c2.9-.4 5.1 1 5.7 3.8', stroke: 'currentColor', strokeWidth: 1.5, strokeLinecap: 'round' }),
+      )
+    }
+
+    function LeaderIcon({ size = 14 }) {
+      return h('svg', { width: size, height: size, viewBox: '0 0 24 24', fill: 'none', 'aria-hidden': true, style: { display: 'block' } },
+        h('path', { d: 'M4 17h16M5 17l-1-9 5 4 3-6 3 6 5-4-1 9', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round' }),
       )
     }
 
@@ -1387,6 +1406,10 @@ window.__ModuleLoader__.load({
       const [description, setDescription] = useState(item?.description ?? '')
       const [command, setCommand] = useState(item?.command ?? '')
       const [memberIds, setMemberIds] = useState(item?.expertIds ?? [])
+      const [leaderId, setLeaderId] = useState(() => {
+        const ids = item?.expertIds ?? []
+        return ids.includes(item?.leaderId) ? item.leaderId : (ids[0] ?? '')
+      })
       const [busy, setBusy] = useState(false)
       const [error, setError] = useState('')
       const firstRef = useRef(null)
@@ -1419,11 +1442,12 @@ window.__ModuleLoader__.load({
         }
       }, [onClose])
       function toggle(id) {
-        setMemberIds(previous => {
-          if (previous.includes(id)) return previous.filter(value => value !== id)
-          if (previous.length >= maxMembers) return previous
-          return [...previous, id]
-        })
+        const included = memberIds.includes(id)
+        if (!included && memberIds.length >= maxMembers) return
+        const next = included ? memberIds.filter(value => value !== id) : [...memberIds, id]
+        setMemberIds(next)
+        if (included && leaderId === id) setLeaderId(next[0] ?? '')
+        else if (!included && !leaderId) setLeaderId(id)
       }
       const derived = command.trim().toLowerCase() || (name.trim() ? name.trim().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 28) : 'team')
       async function save(event) {
@@ -1433,10 +1457,14 @@ window.__ModuleLoader__.load({
           setError(t('editor.membersLimit', { limit: maxMembers }))
           return
         }
+        if (memberIds.length > 0 && !memberIds.includes(leaderId)) {
+          setError(t('editor.leaderRequired'))
+          return
+        }
         setBusy(true)
         setError('')
         try {
-          const payload = { name, description, expertIds: memberIds }
+          const payload = { name, description, expertIds: memberIds, leaderId: memberIds.length > 0 ? leaderId : null }
           if (command.trim()) payload.command = command.trim().toLowerCase()
           const response = await api(editing ? `teams/${encodeURIComponent(item.id)}` : 'teams', { method: editing ? 'PATCH' : 'POST', body: payload })
           onSaved(response.team)
@@ -1465,11 +1493,24 @@ window.__ModuleLoader__.load({
               h('p', { className: 'dx-hint' }, t('editor.membersHint', { limit: maxMembers })),
               (catalog?.experts?.length ?? 0) === 0
                 ? h('div', { className: 'dx-empty' }, h('p', null, t('editor.noExperts')))
-                : h('div', { className: 'dx-checks' }, catalog.experts.map(expert => h('label', { key: expert.id, className: 'dx-check' },
-                    h('input', { type: 'checkbox', checked: memberIds.includes(expert.id), disabled: !memberIds.includes(expert.id) && memberIds.length >= maxMembers, title: !memberIds.includes(expert.id) && memberIds.length >= maxMembers ? t('editor.membersLimit', { limit: maxMembers }) : undefined, onChange: () => toggle(expert.id) }),
-                    h(Avatar, { avatar: expert.avatar, name: expert.name, size: 30 }),
-                    h('span', { className: 'dx-check-copy' }, h('span', { className: 'dx-check-name' }, expert.name), h('span', { className: 'dx-check-role' }, expert.role)),
-                  ))),
+                : h('div', { className: 'dx-checks' }, catalog.experts.map(expert => {
+                    const member = memberIds.includes(expert.id)
+                    const isLeader = member && leaderId === expert.id
+                    const blocked = !member && memberIds.length >= maxMembers
+                    return h('div', { key: expert.id, className: `dx-check${isLeader ? ' dx-check-leader' : ''}` },
+                      h('label', { className: 'dx-check-select' },
+                        h('input', { type: 'checkbox', checked: member, disabled: blocked, title: blocked ? t('editor.membersLimit', { limit: maxMembers }) : undefined, onChange: () => toggle(expert.id) }),
+                        h(Avatar, { avatar: expert.avatar, name: expert.name, size: 30 }),
+                        h('span', { className: 'dx-check-copy' }, h('span', { className: 'dx-check-name' }, expert.name), h('span', { className: 'dx-check-role' }, expert.role)),
+                      ),
+                      member ? h('label', { className: 'dx-leader-choice', title: t('editor.leaderHint') },
+                        h('input', { type: 'radio', name: 'dx-team-leader', checked: isLeader, 'aria-label': `${t('editor.leader')}: ${expert.name}`, onChange: () => setLeaderId(expert.id) }),
+                        h(LeaderIcon, { size: 13 }),
+                        h('span', null, t('editor.leader')),
+                      ) : null,
+                    )
+                  })),
+              memberIds.length > 0 ? h('p', { className: 'dx-hint dx-leader-hint' }, t('editor.leaderHint')) : null,
             ),
             error ? h('p', { className: 'dx-notice error', role: 'alert' }, error) : null,
           ),
@@ -1674,7 +1715,14 @@ window.__ModuleLoader__.load({
                     team.description ? h('p', { className: 'dx-team-desc' }, team.description) : null,
                     members.length === 0
                       ? h('p', { className: 'dx-hint' }, t('page.noMembers'))
-                      : h('div', { className: 'dx-team-members' }, members.map(expert => h('span', { key: expert.id, className: 'dx-member', title: expert.role }, h(Avatar, { avatar: expert.avatar, name: expert.name, size: 24 }), h('span', null, expert.name)))),
+                      : h('div', { className: 'dx-team-members' }, members.map(expert => {
+                          const isLeader = expert.id === team.leaderId
+                          return h('span', { key: expert.id, className: `dx-member${isLeader ? ' dx-member-leader' : ''}`, title: isLeader ? t('leader.title', { name: expert.name, role: expert.role }) : expert.role },
+                            h(Avatar, { avatar: expert.avatar, name: expert.name, size: 24 }),
+                            h('span', { className: 'dx-member-name' }, expert.name),
+                            isLeader ? h(LeaderIcon, { size: 13 }) : null,
+                          )
+                        })),
                   ),
                   h('div', { className: 'dx-team-side' },
                     members.length > 0 ? h('div', { className: 'dx-team-avatars', 'aria-hidden': true }, members.slice(0, 5).map(expert => h(Avatar, { key: expert.id, avatar: expert.avatar, name: expert.name, size: 34 }))) : h('span'),
@@ -1798,6 +1846,7 @@ window.__ModuleLoader__.load({
       const team = view.team ?? teams.find(candidate => candidate.id === view.activeTeamId)
       if (!team) return null
       const experts = team.expertIds.map(id => catalog?.experts?.find(expert => expert.id === id)).filter(Boolean)
+      const leader = view.leader ?? experts.find(expert => expert.id === team.leaderId) ?? null
       const instanceByExpert = new Map((view.instances ?? []).map(instance => [instance.expertId, instance]))
       const running = (view.instances ?? []).filter(instance => instance.activity === 'running').length
       const peopleLabel = experts.length > 0
@@ -1810,10 +1859,10 @@ window.__ModuleLoader__.load({
             h(ExpertsIcon, { size: 14 }),
             h('span', { className: 'dx-dock-name', title: team.name }, team.name),
             h('span', { className: 'dx-dock-command' }, `/${team.command}`),
-            h('span', { className: 'dx-dock-leader', title: t('leader.title') },
-              h('span', { className: 'dx-lead-glyph', 'aria-hidden': true }, 'L'),
-              t('dock.leader'),
-            ),
+            leader ? h('span', { className: 'dx-dock-leader', title: t('leader.title', { name: leader.name, role: leader.role }) },
+              h(LeaderIcon, { size: 12 }),
+              leader.name,
+            ) : null,
           ),
           experts.length > 0 ? h('div', { className: 'dx-dock-people', role: 'group', 'aria-label': peopleLabel, title: peopleLabel },
             h('div', { className: 'dx-dock-avatars' },
@@ -1904,10 +1953,11 @@ window.__ModuleLoader__.load({
     function TeamLeaderAction({ sessionId }) {
       const t = useT()
       const view = useSessionSnapshot(sessionId)
-      if (!view?.activeTeamId || !view?.isRoot || view?.direct?.expert) return null
-      return h('span', { className: 'dx-lead-tag', title: t('leader.title') },
-        h('span', { className: 'dx-lead-glyph', 'aria-hidden': true }, 'L'),
-        t('leader.badge'),
+      const leader = view?.leader
+      if (!view?.activeTeamId || !view?.isRoot || view?.direct?.expert || !leader) return null
+      return h('span', { className: 'dx-lead-tag', title: t('leader.title', { name: leader.name, role: leader.role }) },
+        h(LeaderIcon, { size: 12 }),
+        leader.name,
       )
     }
 
@@ -1971,19 +2021,15 @@ window.__ModuleLoader__.load({
             ])
             const team = view?.session?.team
             if (!team) return []
-            const limit = catalog?.limits?.maxExpertsPerChat ?? 1
-            const invoked = new Set((view?.session?.instances ?? []).map(instance => instance.expertId))
-            const onlyInvoked = invoked.size >= limit
             const query = String(request?.query ?? '').trim().toLowerCase()
             return team.expertIds
               .map(id => catalog?.experts?.find(expert => expert.id === id))
               .filter(Boolean)
-              .filter(expert => !onlyInvoked || invoked.has(expert.id))
               .filter(expert => !query || expert.handle.includes(query) || expert.name.toLowerCase().includes(query) || expert.role.toLowerCase().includes(query))
               .map(expert => ({
                 name: expert.handle,
                 label: `${expert.name} · @${expert.handle}`,
-                description: expert.role,
+                description: `${expert.role}${expert.id === team.leaderId ? ` · ${translateNow('editor.leader')}` : ''}`,
                 value: expert.id,
               }))
           } catch {

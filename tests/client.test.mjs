@@ -139,7 +139,7 @@ test('@mention sources expose teams and active-team experts while inserting a st
         { id: 'exp_b', name: 'Grace Hopper', role: 'Engineer', handle: 'grace' },
       ],
       teams: [],
-      limits: { maxTeamMembers: 8, maxExpertsPerChat: 1 },
+      limits: { maxTeamMembers: 8, maxActiveExperts: 1 },
     })
     if (String(url).includes('/sessions/')) return ok({ session: { team: { expertIds: ['exp_a'] }, instances: [], isRoot: true } })
     throw new Error(`unexpected fetch ${url}`)
@@ -169,7 +169,7 @@ test('the Teams @ source activates a team from the composer and filters out dire
     if (target.endsWith('/catalog')) return ok({
       experts: [{ id: 'exp_a', name: 'Ada Lovelace', role: 'Analyst', handle: 'ada' }],
       teams: [{ id: 'team_lab', name: 'Lab Team', description: 'Research crew', command: 'lab', expertIds: ['exp_a'] }],
-      limits: { maxTeamMembers: 8, maxExpertsPerChat: 1 },
+      limits: { maxTeamMembers: 8, maxActiveExperts: 1 },
     })
     if (target.includes('/sessions/session-main/team') && init.method === 'PUT') {
       return ok({ session: { isRoot: true, activeTeamId: 'team_lab', instances: [], team: null } })
@@ -201,7 +201,7 @@ test('the Teams @ source activates a team from the composer and filters out dire
   assert.equal((await teams.candidates({ sessionId: 'session-main' }, { query: '' })).length, 0)
 })
 
-test('@ expert suggestions keep only the already-invoked expert after the one-expert chat budget is used', async () => {
+test('@ expert suggestions keep every team member available and mark the selected leader', async () => {
   const ok = payload => ({ ok: true, async json() { return { ok: true, ...payload } } })
   const captured = await loadClient(async url => {
     if (String(url).endsWith('/catalog')) return ok({
@@ -210,14 +210,16 @@ test('@ expert suggestions keep only the already-invoked expert after the one-ex
         { id: 'exp_b', name: 'Grace Hopper', role: 'Engineer', handle: 'grace' },
       ],
       teams: [],
-      limits: { maxTeamMembers: 8, maxExpertsPerChat: 1 },
+      limits: { maxTeamMembers: 8, maxActiveExperts: 1 },
     })
-    if (String(url).includes('/sessions/')) return ok({ session: { team: { expertIds: ['exp_a', 'exp_b'] }, instances: [{ expertId: 'exp_a' }] } })
+    if (String(url).includes('/sessions/')) return ok({ session: { team: { expertIds: ['exp_a', 'exp_b'], leaderId: 'exp_a' }, instances: [{ expertId: 'exp_a' }] } })
     throw new Error(`unexpected fetch ${url}`)
   })
   const source = captured.mentionSources.find(item => item.name === 'Experts')
   const candidates = await source.candidates({ sessionId: 'session-main' }, { query: '' })
-  assert.deepEqual(candidates.map(candidate => candidate.name), ['ada'])
+  assert.deepEqual(candidates.map(candidate => candidate.name), ['ada', 'grace'])
+  assert.match(candidates[0].description, /Analyst · Leader/)
+  assert.doesNotMatch(candidates[1].description, /Leader/)
 })
 
 test('Experts 2.0 UI exposes direct chat, memory, accessible confirms and chat actions', async () => {
@@ -267,26 +269,36 @@ test('team dock is a transparent, composer-width strip without duplicated team c
 test('the team editor enforces the fixed eight-member cap in its controls', async () => {
   const source = await readFile(clientPath, 'utf8')
   assert.match(source, /const maxMembers = catalog\?\.limits\?\.maxTeamMembers \?\? 8/)
-  assert.match(source, /if \(previous\.length >= maxMembers\) return previous/)
-  assert.match(source, /disabled: !memberIds\.includes\(expert\.id\) && memberIds\.length >= maxMembers/)
+  assert.match(source, /if \(!included && memberIds\.length >= maxMembers\) return/)
+  assert.match(source, /const blocked = !member && memberIds\.length >= maxMembers/)
+  assert.match(source, /disabled: blocked/)
   assert.match(source, /'editor\.membersCount': '\{count\}\/\{limit\} selected'/)
   assert.match(source, /'editor\.membersLimit': 'A team can contain at most \{limit\} experts\.'/)
+  assert.match(source, /'editor\.leader': 'Leader'/)
+  assert.match(source, /type: 'radio', name: 'dx-team-leader', checked: isLeader/)
+  assert.match(source, /setLeaderId\(next\[0\] \?\? ''\)/)
+  assert.match(source, /payload = \{ name, description, expertIds: memberIds, leaderId: memberIds\.length > 0 \? leaderId : null \}/)
 })
 
-test('the native lead is identified as Team leader in the dock and on its replies', async () => {
+test('the chosen expert is identified as the team leader in the dock, dashboard and replies', async () => {
   const source = await readFile(clientPath, 'utf8')
-  assert.match(source, /'dock\.leader': 'Team leader: Lead agent'/)
-  assert.match(source, /'leader\.badge': 'Team leader · Lead agent'/)
-  assert.match(source, /'leader\.title': 'Answered by the native DSH lead agent\. It leads the team and answers by default; mention an expert with @ to ask them directly\.'/)
+  assert.match(source, /'leader\.title': 'Team leader: \{name\}, \{role\}\. This leader answers plain messages and can consult the other members before replying; mention a member with @ to ask them directly\.'/)
+  assert.match(source, /function LeaderIcon\(/)
   assert.match(source, /function useSessionSnapshot\(sessionId\)/)
   assert.match(source, /function TeamLeaderAction\(\{ sessionId \}\)/)
-  assert.match(source, /if \(!view\?\.activeTeamId \|\| !view\?\.isRoot \|\| view\?\.direct\?\.expert\) return null/)
-  assert.match(source, /className: 'dx-dock-leader', title: t\('leader\.title'\)/)
-  assert.match(source, /className: 'dx-lead-tag', title: t\('leader\.title'\)/)
+  assert.match(source, /if \(!view\?\.activeTeamId \|\| !view\?\.isRoot \|\| view\?\.direct\?\.expert \|\| !leader\) return null/)
+  assert.match(source, /className: 'dx-dock-leader', title: t\('leader\.title', \{ name: leader\.name, role: leader\.role \}\)/)
+  assert.match(source, /className: 'dx-lead-tag', title: t\('leader\.title', \{ name: leader\.name, role: leader\.role \}\)/)
+  assert.match(source, /h\(LeaderIcon, \{ size: 12 \}\),\s+leader\.name/)
+  assert.match(source, /const isLeader = expert\.id === team\.leaderId/)
+  assert.match(source, /className: `dx-member\$\{isLeader \? ' dx-member-leader' : ''\}`/)
+  assert.match(source, /isLeader \? h\(LeaderIcon, \{ size: 13 \}\) : null/)
   assert.match(source, /id: 'pod-team-leader', order: 5/)
   assert.match(source, /publishSessionView\(sessionId, payload\.session\)/)
   assert.match(source, /publishSessionView\(sessionId, response\.session\)/)
+  assert.match(source, /const previousLeader = previous\?\.leader \?/)
   assert.match(source, /\.dx-lead-tag \{[^}]*border-radius:999px/)
+  assert.doesNotMatch(source, /Team leader · Lead agent|Team leader: Lead agent|dx-lead-glyph/)
 })
 
 test('the /experts slash-menu row receives the Experts glyph in both themes', async () => {
