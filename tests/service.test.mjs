@@ -326,6 +326,50 @@ test('concurrent delegation attempts cannot both claim the single active-expert 
   }
 })
 
+test('interleaved saves preserve memory notes and keep handles and commands unique', async () => {
+  const h = await createHarness()
+  try {
+    const expert = await h.service.saveExpert({ name: 'Ada Lovelace', role: 'Analyst', instructions: 'Analyze.' })
+    const [note, saved] = await Promise.all([
+      h.service.rememberMemory(expert.id, 'Prefer concise answers.'),
+      h.service.saveExpert({ id: expert.id, role: 'Updated analyst' }),
+    ])
+    assert.equal(note.note.text, 'Prefer concise answers.')
+    assert.equal(saved.role, 'Updated analyst')
+    assert.deepEqual(saved.memory.map(item => item.text), ['Prefer concise answers.'])
+
+    const svg = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><circle cx="5" cy="5" r="4"/></svg>')
+    const [avatar] = await Promise.all([
+      h.service.setExpertAvatar(expert.id, svg, 'upload'),
+      h.service.rememberMemory(expert.id, 'Keep this note through the avatar upload.'),
+    ])
+    assert.deepEqual(avatar.memory.map(item => item.text), [
+      'Prefer concise answers.',
+      'Keep this note through the avatar upload.',
+    ])
+    const reset = await h.service.resetExpertAvatar(expert.id)
+    assert.equal(reset.memory.length, 2)
+
+    const [first, second] = await Promise.all([
+      h.service.saveExpert({ name: 'Grace Hopper', role: 'Engineer', instructions: 'Build systems.' }),
+      h.service.saveExpert({ name: 'Grace Hopper', role: 'Reviewer', instructions: 'Review systems.' }),
+    ])
+    assert.notEqual(first.handle, second.handle)
+    assert.equal(new Set(h.service.catalog().experts.map(item => item.handle)).size, 3)
+
+    const [teamA, teamB] = await Promise.all([
+      h.service.saveTeam({ name: 'Growth Studio', expertIds: [expert.id] }),
+      h.service.saveTeam({ name: 'Growth Studio', expertIds: [second.id] }),
+    ])
+    assert.notEqual(teamA.command, teamB.command)
+    assert.ok(h.commands.has(teamA.command))
+    assert.ok(h.commands.has(teamB.command))
+  } finally {
+    h.dispose()
+    await rm(h.rootDir, { recursive: true, force: true })
+  }
+})
+
 test('reload restores prompts for active roots and existing expert children', async () => {
   const h = await createHarness()
   try {
@@ -391,6 +435,37 @@ test('chat tools share the service and restrict model authority', async () => {
     const delegated = await delegate.execute({ expert_id: parsed.expert.id, task: 'Do the work.' }, { agent: h.root })
     assert.equal(JSON.parse(delegated.text).status, 'started')
     assert.equal(h.calls.startActivation[0].agentOptions.model, 'm2')
+  } finally {
+    h.dispose()
+    await rm(h.rootDir, { recursive: true, force: true })
+  }
+})
+
+test('the lead-facing experts tool never returns private memory notes', async () => {
+  const h = await createHarness()
+  try {
+    const expert = await h.service.saveExpert({ name: 'Ada', role: 'Analyst', instructions: 'Analyze.' })
+    await h.service.rememberMemory(expert.id, 'A preference for direct chats only.')
+    const [admin] = createTools(h.service, {
+      get(name) {
+        if (name === 'workingDirectory') return { get: session => session?.header?.cwd }
+        return undefined
+      },
+    })
+
+    const detail = JSON.parse((await admin.execute({ action: 'list', expert_id: expert.id }, { agent: h.root })).text)
+    assert.equal(detail.name, 'Ada')
+    assert.equal('memory' in detail, false)
+    assert.doesNotMatch(JSON.stringify(detail), /direct chats only/)
+
+    const saved = JSON.parse((await admin.execute({ action: 'save_expert', expert_id: expert.id, role: 'Updated analyst' }, { agent: h.root })).text)
+    assert.equal(saved.saved, true)
+    assert.equal(saved.expert.role, 'Updated analyst')
+    assert.equal('memory' in saved.expert, false)
+    assert.doesNotMatch(JSON.stringify(saved), /direct chats only/)
+
+    // The direct-chat memory manager and owner UI still see the note.
+    assert.equal((await h.service.expertDetail(expert.id)).memory[0].text, 'A preference for direct chats only.')
   } finally {
     h.dispose()
     await rm(h.rootDir, { recursive: true, force: true })

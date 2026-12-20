@@ -7,6 +7,7 @@ import {
   generateAvatarSvg, readAvatarFromWorkspace, sniffImage, validateImageBytes,
 } from '../lib/avatars.js'
 import { DEFAULTS } from '../lib/constants.js'
+import { ExpertsStore } from '../lib/store.js'
 import { fileURLToPath } from 'node:url'
 
 const gazeDir = fileURLToPath(new URL('../assets/gaze-3d', import.meta.url))
@@ -34,6 +35,34 @@ test('image detection relies on bytes and rejects active SVG content', () => {
   assert.equal(sniffImage(Buffer.from('<html></html>')), undefined)
   assert.throws(() => validateImageBytes(Buffer.from('<svg><script>alert(1)</script></svg>'), DEFAULTS), /active content/)
   assert.throws(() => validateImageBytes(Buffer.from('<svg><image href="https://example.test/a.png"/></svg>'), DEFAULTS), /external resources/)
+})
+
+test('SVG styles cannot reference external resources or imports', () => {
+  assert.throws(
+    () => validateImageBytes(Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"><style>@import url(https://example.test/x.css);</style><rect width="10" height="10"/></svg>'), DEFAULTS),
+    /external resources/,
+  )
+  assert.throws(
+    () => validateImageBytes(Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"><style>rect{fill:url(https://example.test/x.svg#g)}</style><rect width="10" height="10"/></svg>'), DEFAULTS),
+    /external resources/,
+  )
+  assert.equal(
+    validateImageBytes(Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"><style>rect{fill:url(#gradient)}</style><rect width="10" height="10"/></svg>'), DEFAULTS),
+    'image/svg+xml',
+  )
+})
+
+test('stored avatar lookups reject path-like extensions', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'dsh-experts-asset-'))
+  try {
+    const store = new ExpertsStore({ rootDir: root, logger: { warn() {} } })
+    const assetId = 'a'.repeat(64)
+    await writeFile(join(root, 'assets', `${assetId}.svg`), '<svg/>')
+    assert.deepEqual(await store.readAsset({ assetId, ext: 'svg' }), Buffer.from('<svg/>'))
+    assert.equal(await store.readAsset({ assetId, ext: '..\\..\\secret' }), undefined)
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
 })
 
 test('workspace import follows real paths and refuses escapes', async () => {

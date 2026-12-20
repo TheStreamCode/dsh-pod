@@ -1,6 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { mkdtemp, readdir, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { sanitizeStoredState } from '../lib/validation.js'
+import { ExpertsStore } from '../lib/store.js'
 import { createHarness } from './helpers.mjs'
 
 function sectionFor(agent, name) {
@@ -77,8 +81,8 @@ test('direct chats create a scoped expert root, reuse it and resume it without d
   assert.equal(latest.sessionId, fresh.sessionId)
 
   const handle = h.service.directHandles.get(fresh.sessionId)
-  h.service.directHandles.delete(fresh.sessionId)
   await handle.dispose()
+  assert.equal(h.service.directHandles.has(fresh.sessionId), false)
   assert.equal(h.agents.get(fresh.sessionId), undefined)
   const resumed = await h.service.openDirectChat(expert.id, { mode: 'latest' })
   assert.equal(resumed.sessionId, fresh.sessionId)
@@ -173,6 +177,78 @@ test('deleting an expert detaches and stops its direct chats while leaving nativ
   assert.equal(view.direct, null)
   assert.equal(h.store.snapshot().directSessions[chat.sessionId], undefined)
   assert.equal(h.store.snapshot().experts[expert.id], undefined)
+})
+
+test('a direct expert chat cannot activate a team, receive a team command task or delegate', async () => {
+  const h = await createHarness()
+  try {
+    const lead = await h.service.saveExpert({ name: 'Lead', role: 'Lead', instructions: 'Lead the team.' })
+    const ada = await h.service.saveExpert({ name: 'Ada', role: 'Analyst', instructions: 'Analyze carefully.' })
+    const team = await h.service.saveTeam({ name: 'Growth Studio', expertIds: [lead.id, ada.id], leaderId: lead.id })
+    const chat = await h.service.openDirectChat(ada.id, { mode: 'new' })
+    const agent = h.agents.get(chat.sessionId)
+    assert.equal(h.service.promptRegistrations.get(agent.id).kind, 'direct')
+
+    const result = await h.commands.get(team.command).handler({ agent, rawInput: 'Do the work', signal: undefined })
+    assert.equal(result.kind, 'error')
+    assert.match(result.text, /direct expert chat cannot activate/)
+    assert.equal(h.service.promptRegistrations.get(agent.id).kind, 'direct')
+    assert.equal(h.service.catalogSummary(agent).activeTeamId, null)
+    assert.equal((await h.service.sessionView(agent)).activeTeamId, null)
+    assert.deepEqual(h.calls.enabled, [])
+    assert.equal(h.calls.steer.length, 0)
+    await assert.rejects(() => h.service.activateTeam(agent, team.id), /direct expert chat cannot activate/)
+    await assert.rejects(() => h.service.delegate(agent, { expertId: lead.id, task: 'Try to delegate.' }), /direct expert chat cannot delegate/)
+    assert.equal(h.service.store.snapshot().sessions[agent.id], undefined)
+  } finally {
+    h.dispose()
+    await rm(h.rootDir, { recursive: true, force: true })
+  }
+})
+
+test('a corrupt session assignment is quarantined instead of breaking agent creation', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'dsh-experts-corrupt-'))
+  try {
+    const state = {
+      version: 2,
+      experts: { exp_aaaaaaaaaaaa: { id: 'exp_aaaaaaaaaaaa', name: 'Ada', role: 'Analyst', instructions: 'Think.' } },
+      teams: {},
+      sessions: { 'root-session': { teamId: null, instances: { exp_aaaaaaaaaaaa: null } } },
+      directSessions: {},
+    }
+    assert.equal(sanitizeStoredState(structuredClone(state)), null)
+    await writeFile(join(dir, 'store.json'), JSON.stringify(state))
+    const warnings = []
+    const store = new ExpertsStore({ rootDir: dir, logger: { warn: message => warnings.push(message) } })
+    assert.deepEqual(store.snapshot().sessions, {})
+    assert.equal(warnings.length, 1)
+    assert.match(warnings[0], /unreadable store moved to/)
+    assert.equal((await readdir(dir)).some(name => name.startsWith('store.json.corrupt-')), true)
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
+test('plugin disposal awaits direct-chat handle teardown before resolving', async () => {
+  const h = await createHarness()
+  try {
+    const expert = await h.service.saveExpert({ name: 'Ada', role: 'Analyst', instructions: 'Think.' })
+    const chat = await h.service.openDirectChat(expert.id, { mode: 'new' })
+    let released = false
+    h.service.directHandles.set(chat.sessionId, {
+      async dispose() {
+        await new Promise(resolve => setTimeout(resolve, 5))
+        released = true
+      },
+    })
+    const pending = h.service.dispose()
+    assert.equal(typeof pending?.then, 'function')
+    assert.equal(released, false)
+    await pending
+    assert.equal(released, true)
+  } finally {
+    await rm(h.rootDir, { recursive: true, force: true })
+  }
 })
 
 test('routines are explicit, delivered to the expert direct chat, editable and removable', async () => {
