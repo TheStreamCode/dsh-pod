@@ -94,6 +94,10 @@ window.__ModuleLoader__.load({
       'page.saved': 'Saved.',
       'page.deleted': 'Deleted.',
       'page.loadError': 'The Pod library could not be loaded.',
+      'page.expertLimitHint': 'The Pod library can hold up to {limit} experts.',
+      'page.expertLimitReached': 'The Pod library is full ({limit} experts). Delete an expert to add another.',
+      'page.teamLimitHint': 'The Pod library can hold up to {limit} teams.',
+      'page.teamLimitReached': 'The Pod library has reached its {limit}-team limit. Delete a team to add another.',
       'page.modelsFailed': 'Some providers did not report their models. Existing pinned choices are preserved.',
       'page.avatarGenerated': 'Gaze 3D portrait',
       'page.chatModel': 'Chat model',
@@ -144,11 +148,11 @@ window.__ModuleLoader__.load({
       'editor.commandHint': 'Lowercase letters, digits, underscore or hyphen. Leave empty on a new team to derive it from the name.',
       'editor.commandPreview': 'Call it in chat with /{command} [task]',
       'editor.members': 'Experts in this team',
-      'editor.membersHint': 'Select up to {limit} experts for this team.',
+      'editor.membersHint': 'A balanced team is five specialists plus one leader, director or reviewer. Select up to {limit} experts.',
       'editor.membersCount': '{count}/{limit} selected',
       'editor.membersLimit': 'A team can contain at most {limit} experts.',
       'editor.leader': 'Leader',
-      'editor.leaderHint': 'The leader answers plain messages in the team chat and can consult the other members before replying. Choose one team member as leader.',
+      'editor.leaderHint': 'The leader answers plain messages in the team chat and can consult the other members before replying. Choose one team member as leader, director or reviewer.',
       'editor.leaderRequired': 'Choose a leader for this team.',
       'editor.noExperts': 'Create an expert first, then add it to the team.',
       'editor.close': 'Close',
@@ -1401,7 +1405,7 @@ window.__ModuleLoader__.load({
     function TeamEditor({ item, catalog, onClose, onSaved, Portal }) {
       const t = useT()
       const editing = Boolean(item?.id)
-      const maxMembers = catalog?.limits?.maxTeamMembers ?? 8
+      const maxMembers = catalog?.limits?.maxTeamMembers ?? 6
       const [name, setName] = useState(item?.name ?? '')
       const [description, setDescription] = useState(item?.description ?? '')
       const [command, setCommand] = useState(item?.command ?? '')
@@ -1644,6 +1648,10 @@ window.__ModuleLoader__.load({
       }
       const experts = catalog?.experts ?? []
       const teams = catalog?.teams ?? []
+      const maxExperts = catalog?.limits?.maxExperts ?? 30
+      const maxTeams = catalog?.limits?.maxTeams ?? 5
+      const expertLimitReached = experts.length >= maxExperts
+      const teamLimitReached = teams.length >= maxTeams
       const expertById = new Map(experts.map(expert => [expert.id, expert]))
       const normalizedQuery = query.trim().toLowerCase()
       const visibleExperts = experts
@@ -1658,7 +1666,7 @@ window.__ModuleLoader__.load({
       } else body = h(React.Fragment, null,
         h('section', { className: 'dx-section', 'aria-labelledby': 'dx-experts-heading' },
           h('div', { className: 'dx-section-head' },
-            h('div', { className: 'dx-section-title-wrap' }, h('h2', { id: 'dx-experts-heading', className: 'dx-section-title' }, t('page.experts')), h('span', { className: 'dx-count' }, experts.length)),
+            h('div', { className: 'dx-section-title-wrap' }, h('h2', { id: 'dx-experts-heading', className: 'dx-section-title' }, t('page.experts')), h('span', { className: 'dx-count', title: t('page.expertLimitHint', { limit: maxExperts }) }, `${experts.length}/${maxExperts}`)),
             experts.length > 2 ? h('div', { className: 'dx-roster-tools' },
               h('input', { type: 'search', className: 'dx-input dx-search', value: query, onChange: event => setQuery(event.target.value), placeholder: t('page.searchPlaceholder'), 'aria-label': t('page.searchPlaceholder') }),
               h('div', { className: 'dx-filter', role: 'group', 'aria-label': t('page.experts') },
@@ -1704,7 +1712,7 @@ window.__ModuleLoader__.load({
                 ))),
         ),
         h('section', { className: 'dx-section', 'aria-labelledby': 'dx-teams-heading' },
-          h('div', { className: 'dx-section-head' }, h('div', { className: 'dx-section-title-wrap' }, h('h2', { id: 'dx-teams-heading', className: 'dx-section-title' }, t('page.teams')), h('span', { className: 'dx-count' }, teams.length))),
+          h('div', { className: 'dx-section-head' }, h('div', { className: 'dx-section-title-wrap' }, h('h2', { id: 'dx-teams-heading', className: 'dx-section-title' }, t('page.teams')), h('span', { className: 'dx-count', title: t('page.teamLimitHint', { limit: maxTeams }) }, `${teams.length}/${maxTeams}`))),
           teams.length === 0
             ? h('div', { className: 'dx-empty' }, h('strong', null, t('page.emptyTeamsTitle')), h('p', null, experts.length > 0 ? t('page.emptyTeamsAfterExpertsText') : t('page.emptyTeamsText')))
             : h('div', { className: 'dx-team-list' }, teams.map(team => {
@@ -1742,8 +1750,8 @@ window.__ModuleLoader__.load({
             h('div', null, h('h1', { className: 'dx-title' }, t('page.title')), h('p', { className: 'dx-lede' }, t('page.lede'))),
             h('div', { className: 'dx-actions' },
               h('button', { type: 'button', className: 'dx-btn', title: t('page.askAgentHint'), onClick: askAgent }, t('page.askAgent')),
-              h('button', { type: 'button', className: 'dx-btn primary', onClick: () => setEditor({ kind: 'expert', item: null }) }, t('page.newExpert')),
-              h('button', { type: 'button', className: 'dx-btn', disabled: experts.length === 0, title: experts.length === 0 ? t('page.emptyExpertsText') : undefined, onClick: () => setEditor({ kind: 'team', item: null }) }, t('page.newTeam')),
+              h('button', { type: 'button', className: 'dx-btn primary', disabled: expertLimitReached, title: expertLimitReached ? t('page.expertLimitReached', { limit: maxExperts }) : undefined, onClick: () => setEditor({ kind: 'expert', item: null }) }, t('page.newExpert')),
+              h('button', { type: 'button', className: 'dx-btn', disabled: experts.length === 0 || teamLimitReached, title: teamLimitReached ? t('page.teamLimitReached', { limit: maxTeams }) : experts.length === 0 ? t('page.emptyExpertsText') : undefined, onClick: () => setEditor({ kind: 'team', item: null }) }, t('page.newTeam')),
             ),
           ),
           (models?.failures?.length ?? 0) > 0 ? h('p', { className: 'dx-notice warn' }, t('page.modelsFailed')) : null,
@@ -1984,7 +1992,7 @@ window.__ModuleLoader__.load({
             ])
             if (view?.session?.isRoot !== true || view?.session?.direct) return []
             const query = String(request?.query ?? '').trim().toLowerCase()
-            const limit = catalog?.limits?.maxTeamMembers ?? 8
+            const limit = catalog?.limits?.maxTeamMembers ?? 6
             const activeTeamId = view.session.activeTeamId ?? null
             return (catalog?.teams ?? [])
               .filter(team => !query || team.name.toLowerCase().includes(query) || team.command.includes(query) || String(team.description ?? '').toLowerCase().includes(query))

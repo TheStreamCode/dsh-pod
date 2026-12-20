@@ -12,7 +12,7 @@
 
 | | |
 | --- | --- |
-| Package | `@thestreamcode/dsh-pod` 1.3.0 |
+| Package | `@thestreamcode/dsh-pod` 1.4.0 |
 | Distribution | npm (`@thestreamcode/dsh-pod`), with GitHub and source fallbacks |
 | Type | DeepSeek Harness Host + Client plugin bundle |
 | Verified with | DSH `0.3.0-rc.4` Desktop on Windows 11 |
@@ -67,7 +67,7 @@ A direct chat shows the same transparent identity strip above the composer with 
 
 Every team has a command such as `/growth-team`. Typing the command alone activates the team in the current chat. Typing `/growth-team your task` activates the team and sends the task to its chosen leader. The slash menu refreshes when teams are created, renamed or removed. Commands start with a lowercase letter and contain only lowercase letters, digits, underscores or hyphens, up to 32 characters. A command is rejected when it is reserved by DSH (for example `/experts`, `/compact` or `/status`), already used by another team or already registered by the native command service. Leaving the command empty on a new team derives it from the team name.
 
-In a main chat, type `@` to choose a team from the **Teams** group. Picking a team activates it for the current chat and clears the `@` token; a team can be switched the same way. Once a team is active, the **Experts** group lists its members before generic file suggestions: picking one inserts its stable `@handle` and the team leader consults that member with `expert_delegate`. The team leader is also marked in the mention picker. A team can contain at most 8 experts.
+In a main chat, type `@` to choose a team from the **Teams** group. Picking a team activates it for the current chat and clears the `@` token; a team can be switched the same way. Once a team is active, the **Experts** group lists its members before generic file suggestions: picking one inserts its stable `@handle` and the team leader consults that member with `expert_delegate`. The team leader is also marked in the mention picker. A team can contain at most 6 experts: five specialists plus one leader, director or reviewer.
 
 A team's command activates the team in the current chat and turns on DSH's native Agent Teams for that session. In the team editor, choose the team leader from its members with the **Leader** radio control. The selected expert's name, role and working instructions become the voice of the team chat: plain messages are answered by this leader, which can consult the other members one at a time before replying. Mention a member with `@handle` to ask that expert directly. The compact team dock above the composer appears only while a team is active. It shows the Pod glyph, the team name and command, a crown icon with the chosen leader's name, small member portraits, readiness or capacity, the running count while an expert is working, and the **Manage** and **Disable** actions. The Pod dashboard marks the leader with the same crown icon. The team name is plain text: choose or switch teams from the `@` **Teams** group instead of a dock picker. If Agent teamwork is off, the dock says so and offers **Enable Agent teamwork**; delegation stays blocked until it is on. The right-side Session panel keeps the native shared-task board and subagent navigation.
 
@@ -154,15 +154,15 @@ The `dsh-experts` row in `cordis.patch.yml` accepts this optional configuration 
 
 | Key | Default | Maximum | Meaning |
 | --- | --- | --- | --- |
-| `maxExperts` | `100` | `1000` | Maximum experts in the library |
-| `maxTeams` | `50` | `1000` | Maximum teams |
 | `maxInstructionsChars` | `12000` | `100000` | Maximum expert instructions and routine prompt length |
 | `maxSvgBytes` | `256 KiB` | `8 MiB` | Maximum SVG avatar size |
 | `maxRasterBytes` | `2 MiB` | `16 MiB` | Maximum raster avatar size and avatar upload body |
 | `maxJsonBytes` | `256 KiB` | `1 MiB` | Maximum JSON request body |
 | `storageDirectory` | `dsh-experts` | | Folder under `$DSH_HOME/storages/`; keep the default for compatibility |
 
-Two caps are fixed and are not configurable: a team can contain at most **8 experts**, and a chat can have at most **1 expert active at a time**. Different members can be consulted sequentially after the active expert finishes, and the same expert can be reused for follow-ups. The team editor shows the 8-member limit; attempts beyond either cap return a clear error. DSH's native subagent admission capacity remains a separate host-level constraint.
+These caps are fixed and are not configurable: the library can hold at most **30 experts** and **5 teams**; a team can contain at most **6 experts** (five specialists plus one leader, director or reviewer); and a chat can have at most **1 expert active at a time**. Experts can be reused across teams, so the same six experts can fill several teams while still leaving the library at fewer than 30 experts. Different members can be consulted sequentially after the active expert finishes, and the same expert can be reused for follow-ups.
+
+Libraries created by an earlier version remain readable even when they already exceed the 30-expert or 5-team cap. Existing entries stay editable and can be used in teams; creating a new expert or team is blocked until the library count drops below the cap by deleting extras. The dashboard shows both counters and disables the **New expert** or **New team** button when its cap is reached. The team editor shows the 6-member limit. DSH's native subagent admission capacity remains a separate host-level constraint.
 
 Other built-in caps: expert name 60 characters, role 120, handle 32, team name 60, team description 500, team command 32, memory 50 notes of 500 characters per expert, AI brief 2,000 characters with a 60-second generation timeout, and delegation task 60,000 characters.
 
@@ -220,7 +220,7 @@ node --test
 
 `npm run validate` runs both. The checks cover the package manifest and identity, exports, every packaged `files` entry, module syntax, the `dsh-experts` bundle row and locale title, Pod tool/route/store invariants, the Gaze 3D manifest, README structure and badges, GitHub templates, workflows and license. The tests cover portrait detection and workspace-import safety, the bundled Gaze 3D pack, expert/team/slash-command persistence, direct chats, memory, routines, AI draft generation, native fresh-spawn delegation with mocked subagents, prompt boundaries and client registration and message rendering.
 
-The tests use temporary directories, synthetic experts, teams, memory notes and routine prompts, and mocked DSH services. They do not call the network, do not perform a live npm reinstall and do not exercise a live model round-trip. Pod was verified in DSH `0.3.0-rc.4` Desktop on Windows 11 for the 1.0.0 release. The 1.1.0 build was loaded in DSH Desktop to confirm the Pod client loads and the idle team picker is gone. The 1.2.0 leader badge was loaded live. For 1.3.0 the **Leader** radio control, crown badge and dashboard/dock icons were checked in DSH Desktop on the Web Agency team; the leader prompt and one-at-a-time consultation rules are covered by the automated tests, and no new live model round-trip was run for 1.1.0, 1.2.0 or 1.3.0. Please also check UI changes in a real DSH client, with the DSH version, operating system and window size in the pull request.
+The tests use temporary directories, synthetic experts, teams, memory notes and routine prompts, and mocked DSH services. They do not call the network, do not perform a live npm reinstall and do not exercise a live model round-trip. Pod was verified in DSH `0.3.0-rc.4` Desktop on Windows 11 for the 1.0.0 release. The 1.1.0 build was loaded in DSH Desktop to confirm the Pod client loads and the idle team picker is gone. The 1.2.0 leader badge was loaded live. For 1.3.0 the **Leader** radio control, crown badge and dashboard/dock icons were checked in DSH Desktop on the Web Agency team; the leader prompt and one-at-a-time consultation rules are covered by the automated tests, and no new live model round-trip was run for 1.1.0, 1.2.0 or 1.3.0. The 1.4.0 fixed caps of 30 experts, 5 teams and 6 team members, the counter controls and the legacy-shrink behavior are covered by the automated tests; no new live UI check or model round-trip was run for 1.4.0. Please also check UI changes in a real DSH client, with the DSH version, operating system and window size in the pull request.
 
 See [docs/DETAIL.md](docs/DETAIL.md) for the user-facing detail guide, [CONTRIBUTING.md](CONTRIBUTING.md) for contribution scope and checks, [CHANGELOG.md](CHANGELOG.md) for release history and [SECURITY.md](SECURITY.md) for private vulnerability reports.
 

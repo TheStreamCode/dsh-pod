@@ -10,7 +10,7 @@ const pkg = JSON.parse(read('package.json'))
 const REPO = 'TheStreamCode/dsh-pod'
 
 assert.equal(pkg.name, '@thestreamcode/dsh-pod')
-assert.equal(pkg.version, '1.3.0')
+assert.equal(pkg.version, '1.4.0')
 assert.equal(pkg.type, 'module')
 assert.equal(pkg.license, 'MIT')
 assert.equal(pkg.author, 'Michael Gasperini')
@@ -123,10 +123,10 @@ assert.equal(constants.TOOL_DELEGATE, 'expert_delegate')
 assert.equal(constants.TOOL_MEMORY, 'expert_memory')
 assert.equal(constants.DEFAULTS.storageDirectory, 'dsh-experts')
 assert.equal(constants.DEFAULTS.spawnProvider, 'spawn')
-assert.equal(constants.DEFAULTS.maxExperts, 100)
-assert.equal(constants.DEFAULTS.maxTeams, 50)
+assert.equal('maxExperts' in constants.DEFAULTS, false, 'expert library size is not configurable')
+assert.equal('maxTeams' in constants.DEFAULTS, false, 'team library size is not configurable')
 assert.equal('maxTeamMembers' in constants.DEFAULTS, false, 'team size is not configurable')
-assert.deepEqual(constants.HARD_LIMITS, { maxTeamMembers: 8, maxActiveExperts: 1 })
+assert.deepEqual(constants.HARD_LIMITS, { maxExperts: 30, maxTeams: 5, maxTeamMembers: 6, maxActiveExperts: 1 })
 assert.equal(constants.DEFAULTS.maxInstructionsChars, 12000)
 assert.equal(constants.DEFAULTS.maxMemoryNotes, 50)
 assert.equal(constants.DEFAULTS.maxMemoryChars, 500)
@@ -176,6 +176,8 @@ assert.match(indexSource, /export const inject = \['tools', 'systemPrompt', 'web
 assert.ok(indexSource.includes("join(resolveHome(), 'storages', limits.storageDirectory)"), 'store stays under DSH_HOME/storages')
 assert.ok(indexSource.includes('...HARD_LIMITS'), 'hard limits are applied by the host')
 assert.equal(indexSource.includes('maxTeamMembers: positiveInt'), false, 'team size cannot be overridden by config')
+assert.equal(indexSource.includes('maxExperts: positiveInt'), false, 'expert library size cannot be overridden by config')
+assert.equal(indexSource.includes('maxTeams: positiveInt'), false, 'team library size cannot be overridden by config')
 
 const toolsSource = read('lib/tools.js')
 assert.ok(toolsSource.includes('name: TOOL_ADMIN'))
@@ -264,7 +266,7 @@ for (const heading of ['At a glance', 'Requirements and compatibility', 'Install
   assert.ok(readme.includes(`## ${heading}`), `README section: ${heading}`)
 }
 for (const phrase of [
-  '@thestreamcode/dsh-pod` 1.3.0',
+  '@thestreamcode/dsh-pod` 1.4.0',
   'DSH `0.3.0-rc.4` Desktop on Windows 11',
   '$DSH_HOME/storages/dsh-experts/',
   'Node.js 24',
@@ -287,7 +289,10 @@ for (const phrase of [
   'https://github.com/TheStreamCode/dsh-prompt-enhancer',
   'https://github.com/TheStreamCode/dsh-muse-code',
   'https://github.com/TheStreamCode/deepseek-harness-theme-abyssal-whale',
-  'at most 8 experts',
+  'at most 6 experts',
+  'five specialists plus one leader',
+  '30 experts',
+  '5 teams',
   'only one expert can be active at a time',
   'choose the team leader',
   'crown icon',
@@ -300,6 +305,7 @@ assert.match(changelog, /^# Changelog\n/)
 assert.ok(changelog.includes('[Keep a Changelog](https://keepachangelog.com/en/1.1.0/)'))
 assert.ok(changelog.includes('[Semantic Versioning](https://semver.org/)'))
 assert.match(changelog, /^## \[1\.2\.0\] - 2026-12-20$/m)
+assert.match(changelog, /^## \[1\.4\.0\] - 2026-12-20$/m)
 assert.match(changelog, /^## \[1\.3\.0\] - 2026-12-20$/m)
 assert.match(changelog, /^## \[1\.1\.0\] - 2026-12-20$/m)
 assert.match(changelog, /^## \[1\.0\.1\] - 2026-12-20$/m)

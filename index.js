@@ -23,8 +23,6 @@ export function apply(ctx, config = {}) {
   const limits = {
     ...DEFAULTS,
     ...HARD_LIMITS,
-    maxExperts: positiveInt(config.maxExperts, DEFAULTS.maxExperts, 1000),
-    maxTeams: positiveInt(config.maxTeams, DEFAULTS.maxTeams, 1000),
     maxInstructionsChars: positiveInt(config.maxInstructionsChars, DEFAULTS.maxInstructionsChars, 100000),
     maxSvgBytes: positiveInt(config.maxSvgBytes, DEFAULTS.maxSvgBytes, 8 * 1024 * 1024),
     maxRasterBytes: positiveInt(config.maxRasterBytes, DEFAULTS.maxRasterBytes, 16 * 1024 * 1024),

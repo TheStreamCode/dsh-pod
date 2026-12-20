@@ -2,6 +2,14 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project uses [Semantic Versioning](https://semver.org/).
 
+## [1.4.0] - 2026-12-20
+
+### Changed
+
+- A team now holds at most six experts: five specialists plus one leader, director or reviewer. The team editor states the structure and keeps the leader selection.
+- The Pod library now has fixed caps of 30 experts and 5 teams. Experts can be reused across teams, so five teams of six can share fewer than 30 experts.
+- The dashboard shows `used/limit` counters and disables **New expert** or **New team** at the cap. Libraries from an earlier version that already exceed a cap stay readable and editable; creating new entries is blocked until deletions bring the count below the cap.
+
 ## [1.3.0] - 2026-12-20
 
 ### Added

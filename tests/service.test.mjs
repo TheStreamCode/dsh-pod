@@ -195,10 +195,10 @@ test('expert guidance keeps root conversation context out of delegated work', ()
   assert.match(persona, /without dumping reasoning or unrelated transcript/)
 })
 
-test('hard caps keep teams at eight and one active expert at a time, regardless of configuration', async () => {
-  const h = await createHarness({ limits: { ...DEFAULTS, maxTeamMembers: 64, maxActiveExperts: 5 } })
+test('hard caps keep teams at six, five specialists plus one leader, and one active expert at a time', async () => {
+  const h = await createHarness({ limits: { ...DEFAULTS, maxExperts: 1000, maxTeamMembers: 64, maxActiveExperts: 5 } })
   try {
-    assert.deepEqual(HARD_LIMITS, { maxTeamMembers: 8, maxActiveExperts: 1 })
+    assert.deepEqual(HARD_LIMITS, { maxExperts: 30, maxTeams: 5, maxTeamMembers: 6, maxActiveExperts: 1 })
     const experts = []
     for (let index = 0; index < 9; index++) {
       experts.push(await h.service.saveExpert({
@@ -209,12 +209,12 @@ test('hard caps keep teams at eight and one active expert at a time, regardless 
     }
     await assert.rejects(
       () => h.service.saveTeam({ name: 'Oversized Team', expertIds: experts.map(expert => expert.id) }),
-      /at most 8 experts/,
+      /at most 6 experts/,
     )
-    const team = await h.service.saveTeam({ name: 'Eight Experts', expertIds: experts.slice(0, 8).map(expert => expert.id) })
+    const team = await h.service.saveTeam({ name: 'Six Experts', expertIds: experts.slice(0, 6).map(expert => expert.id) })
     assert.equal(team.leaderId, experts[0].id)
-    assert.deepEqual(h.service.catalog().limits, { maxTeamMembers: 8, maxActiveExperts: 1 })
-    assert.deepEqual(h.service.catalogSummary(h.root).limits, { maxTeamMembers: 8, maxActiveExperts: 1 })
+    assert.deepEqual(h.service.catalog().limits, { maxExperts: 30, maxTeams: 5, maxTeamMembers: 6, maxActiveExperts: 1 })
+    assert.deepEqual(h.service.catalogSummary(h.root).limits, { maxExperts: 30, maxTeams: 5, maxTeamMembers: 6, maxActiveExperts: 1 })
 
     await h.service.activateTeam(h.root, team.id)
     await assert.rejects(
@@ -244,6 +244,58 @@ test('hard caps keep teams at eight and one active expert at a time, regardless 
     assert.equal(h.children.size, 2)
     const view = await h.service.sessionView(h.root)
     assert.deepEqual(view.capacity, { used: 1, running: 1, limit: 1 })
+  } finally {
+    h.dispose()
+    await rm(h.rootDir, { recursive: true, force: true })
+  }
+})
+
+test('library caps allow reuse across teams and let legacy over-limit data shrink but not grow', async () => {
+  const h = await createHarness({ limits: { ...DEFAULTS, maxExperts: 1000, maxTeams: 1000 } })
+  try {
+    const experts = []
+    for (let index = 0; index < 30; index++) {
+      experts.push(await h.service.saveExpert({
+        name: `Expert ${String(index + 1).padStart(2, '0')}`,
+        role: 'Specialist',
+        instructions: 'Do the work carefully.',
+      }))
+    }
+    const firstTeam = await h.service.saveTeam({ name: 'Team One', expertIds: experts.slice(0, 6).map(expert => expert.id) })
+    for (let index = 2; index <= 5; index++) {
+      await h.service.saveTeam({ name: `Team ${index}`, expertIds: experts.slice(0, 6).map(expert => expert.id) })
+    }
+    assert.equal(h.service.catalog().experts.length, 30)
+    assert.equal(h.service.catalog().teams.length, 5)
+    assert.equal(h.service.catalog().teams.filter(team => team.expertIds.length === 6).length, 5)
+    await assert.rejects(() => h.service.saveExpert({ name: 'Extra Expert', role: 'X', instructions: 'Y' }), /already has 30 experts/)
+    await assert.rejects(() => h.service.saveTeam({ name: 'Extra Team', expertIds: [experts[0].id] }), /already has 5 teams/)
+    assert.equal((await h.service.saveExpert({ id: experts[0].id, role: 'Updated specialist' })).role, 'Updated specialist')
+    assert.equal((await h.service.saveTeam({ id: firstTeam.id, name: 'Team One Updated', expertIds: firstTeam.expertIds })).name, 'Team One Updated')
+
+    const extraExpert = structuredClone(h.store.snapshot().experts[experts[29].id])
+    extraExpert.id = 'exp_legacy_extra'
+    extraExpert.handle = 'legacy-extra'
+    extraExpert.name = 'Legacy Extra'
+    await h.store.transact(draft => { draft.experts[extraExpert.id] = extraExpert })
+    await assert.rejects(() => h.service.saveExpert({ name: 'Extra Expert', role: 'X', instructions: 'Y' }), /already has 30 experts/)
+    assert.equal((await h.service.saveExpert({ id: experts[1].id, role: 'Still editable' })).role, 'Still editable')
+    await h.service.deleteExpert(extraExpert.id)
+    await assert.rejects(() => h.service.saveExpert({ name: 'Extra Expert', role: 'X', instructions: 'Y' }), /already has 30 experts/)
+    await h.service.deleteExpert(experts[29].id)
+    assert.match((await h.service.saveExpert({ name: 'Replacement Expert', role: 'Specialist', instructions: 'Work.' })).id, /^exp_/)
+    assert.equal(h.service.catalog().experts.length, 30)
+
+    const extraTeam = { ...structuredClone(h.store.snapshot().teams[firstTeam.id]), id: 'team_legacy_extra', command: 'legacy-extra-team', name: 'Legacy Extra Team' }
+    await h.store.transact(draft => { draft.teams[extraTeam.id] = extraTeam })
+    await assert.rejects(() => h.service.saveTeam({ name: 'Extra Team', expertIds: [experts[0].id] }), /already has 5 teams/)
+    assert.equal((await h.service.saveTeam({ id: firstTeam.id, name: 'Editable During Overcap', expertIds: firstTeam.expertIds })).name, 'Editable During Overcap')
+    await h.service.deleteTeam(extraTeam.id)
+    await assert.rejects(() => h.service.saveTeam({ name: 'Extra Team', expertIds: [experts[0].id] }), /already has 5 teams/)
+    await h.service.deleteTeam(firstTeam.id)
+    const replacementTeam = await h.service.saveTeam({ name: 'Replacement Team', expertIds: experts.slice(0, 6).map(expert => expert.id) })
+    assert.equal(replacementTeam.leaderId, experts[0].id)
+    assert.equal(h.service.catalog().teams.length, 5)
   } finally {
     h.dispose()
     await rm(h.rootDir, { recursive: true, force: true })

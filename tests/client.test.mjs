@@ -139,7 +139,7 @@ test('@mention sources expose teams and active-team experts while inserting a st
         { id: 'exp_b', name: 'Grace Hopper', role: 'Engineer', handle: 'grace' },
       ],
       teams: [],
-      limits: { maxTeamMembers: 8, maxActiveExperts: 1 },
+      limits: { maxExperts: 30, maxTeams: 5, maxTeamMembers: 6, maxActiveExperts: 1 },
     })
     if (String(url).includes('/sessions/')) return ok({ session: { team: { expertIds: ['exp_a'] }, instances: [], isRoot: true } })
     throw new Error(`unexpected fetch ${url}`)
@@ -169,7 +169,7 @@ test('the Teams @ source activates a team from the composer and filters out dire
     if (target.endsWith('/catalog')) return ok({
       experts: [{ id: 'exp_a', name: 'Ada Lovelace', role: 'Analyst', handle: 'ada' }],
       teams: [{ id: 'team_lab', name: 'Lab Team', description: 'Research crew', command: 'lab', expertIds: ['exp_a'] }],
-      limits: { maxTeamMembers: 8, maxActiveExperts: 1 },
+      limits: { maxExperts: 30, maxTeams: 5, maxTeamMembers: 6, maxActiveExperts: 1 },
     })
     if (target.includes('/sessions/session-main/team') && init.method === 'PUT') {
       return ok({ session: { isRoot: true, activeTeamId: 'team_lab', instances: [], team: null } })
@@ -189,7 +189,7 @@ test('the Teams @ source activates a team from the composer and filters out dire
   assert.equal(candidates[0].name, 'lab')
   assert.equal(candidates[0].label, 'Lab Team')
   assert.equal(candidates[0].value, 'team_lab')
-  assert.match(candidates[0].description, /1\/8 experts/)
+  assert.match(candidates[0].description, /1\/6 experts/)
   const outcome = teams.onPick({ action: 'pick', session: { sessionId: 'session-main' }, candidate: candidates[0] })
   assert.equal(outcome.text, '')
   assert.equal(outcome.continue, false)
@@ -210,7 +210,7 @@ test('@ expert suggestions keep every team member available and mark the selecte
         { id: 'exp_b', name: 'Grace Hopper', role: 'Engineer', handle: 'grace' },
       ],
       teams: [],
-      limits: { maxTeamMembers: 8, maxActiveExperts: 1 },
+      limits: { maxExperts: 30, maxTeams: 5, maxTeamMembers: 6, maxActiveExperts: 1 },
     })
     if (String(url).includes('/sessions/')) return ok({ session: { team: { expertIds: ['exp_a', 'exp_b'], leaderId: 'exp_a' }, instances: [{ expertId: 'exp_a' }] } })
     throw new Error(`unexpected fetch ${url}`)
@@ -266,18 +266,36 @@ test('team dock is a transparent, composer-width strip without duplicated team c
   assert.doesNotMatch(source, /background:var\(--dsw-alias-bg-layer-1\); box-shadow:0 4px 18px/)
 })
 
-test('the team editor enforces the fixed eight-member cap in its controls', async () => {
+test('the team editor enforces the fixed six-member cap in its controls', async () => {
   const source = await readFile(clientPath, 'utf8')
-  assert.match(source, /const maxMembers = catalog\?\.limits\?\.maxTeamMembers \?\? 8/)
+  assert.match(source, /const maxMembers = catalog\?\.limits\?\.maxTeamMembers \?\? 6/)
   assert.match(source, /if \(!included && memberIds\.length >= maxMembers\) return/)
   assert.match(source, /const blocked = !member && memberIds\.length >= maxMembers/)
   assert.match(source, /disabled: blocked/)
   assert.match(source, /'editor\.membersCount': '\{count\}\/\{limit\} selected'/)
   assert.match(source, /'editor\.membersLimit': 'A team can contain at most \{limit\} experts\.'/)
   assert.match(source, /'editor\.leader': 'Leader'/)
+  assert.match(source, /'editor\.membersHint': 'A balanced team is five specialists plus one leader, director or reviewer\./)
+  assert.match(source, /'editor\.leaderHint': '[^']*leader, director or reviewer\./)
   assert.match(source, /type: 'radio', name: 'dx-team-leader', checked: isLeader/)
   assert.match(source, /setLeaderId\(next\[0\] \?\? ''\)/)
   assert.match(source, /payload = \{ name, description, expertIds: memberIds, leaderId: memberIds\.length > 0 \? leaderId : null \}/)
+})
+
+test('the Pod dashboard exposes the fixed 30-expert and 5-team caps', async () => {
+  const source = await readFile(clientPath, 'utf8')
+  assert.match(source, /'page\.expertLimitHint': 'The Pod library can hold up to \{limit\} experts\.'/)
+  assert.match(source, /'page\.expertLimitReached': 'The Pod library is full \(\{limit\} experts\)\. Delete an expert to add another\.'/)
+  assert.match(source, /'page\.teamLimitHint': 'The Pod library can hold up to \{limit\} teams\.'/)
+  assert.match(source, /'page\.teamLimitReached': 'The Pod library has reached its \{limit\}-team limit\. Delete a team to add another\.'/)
+  assert.match(source, /const maxExperts = catalog\?\.limits\?\.maxExperts \?\? 30/)
+  assert.match(source, /const maxTeams = catalog\?\.limits\?\.maxTeams \?\? 5/)
+  assert.match(source, /const expertLimitReached = experts\.length >= maxExperts/)
+  assert.match(source, /const teamLimitReached = teams\.length >= maxTeams/)
+  assert.match(source, /experts\.length\}\/\$\{maxExperts\}/)
+  assert.match(source, /teams\.length\}\/\$\{maxTeams\}/)
+  assert.match(source, /disabled: expertLimitReached, title: expertLimitReached \? t\('page\.expertLimitReached'/)
+  assert.match(source, /disabled: experts\.length === 0 \|\| teamLimitReached, title: teamLimitReached \? t\('page\.teamLimitReached'/)
 })
 
 test('the chosen expert is identified as the team leader in the dock, dashboard and replies', async () => {
