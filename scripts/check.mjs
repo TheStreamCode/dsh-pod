@@ -10,7 +10,8 @@ const pkg = JSON.parse(read('package.json'))
 const REPO = 'TheStreamCode/dsh-pod'
 
 assert.equal(pkg.name, '@thestreamcode/dsh-pod')
-assert.equal(pkg.version, '1.4.1')
+assert.match(pkg.version, /^\d+\.\d+\.\d+$/, 'package version is semver')
+assert.ok(read('CHANGELOG.md').includes(`## [${pkg.version}]`), 'the changelog documents this version')
 assert.equal(pkg.type, 'module')
 assert.equal(pkg.license, 'MIT')
 assert.equal(pkg.author, 'Michael Gasperini')
