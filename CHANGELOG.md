@@ -8,9 +8,10 @@ All notable changes to this project are documented here. The format follows [Kee
 
 - Direct expert chats reject team activation, team slash commands and delegation. A direct notebook no longer replaces its persona with the team guide.
 - Expert and avatar saves merge onto the latest stored entry, so a memory note written during a slow save is kept; concurrent creates keep expert handles and team commands unique.
+- Team saves merge only the fields a request carries, so an owner form and a lead `experts` tool save of the same team no longer overwrite each other. Members and the leader are revalidated inside the transaction, and deleting an expert that a concurrently saved team now references is rejected.
 - Stored session assignments are validated on load. A malformed assignment is quarantined instead of failing native agent creation, disposed direct-chat handles are released, and plugin unload awaits their teardown.
 - The lead-facing `experts` tool no longer returns private memory notes in expert list or save results.
-- SVG avatars reject external CSS `url()` and `@import` references, and stored avatar extensions are restricted to the supported image types.
+- SVG avatars reject external CSS `url()` and `@import` references, including escape-obfuscated forms such as `@\69 mport` and `url(\68 ttps://…)`, and stored avatar extensions are restricted to the supported image types.
 
 ## [1.4.1] - 2026-12-20
 

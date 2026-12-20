@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
 import {
-  generateAvatarSvg, readAvatarFromWorkspace, sniffImage, validateImageBytes,
+  decodeCssEscapes, generateAvatarSvg, readAvatarFromWorkspace, sniffImage, validateImageBytes,
 } from '../lib/avatars.js'
 import { DEFAULTS } from '../lib/constants.js'
 import { ExpertsStore } from '../lib/store.js'
@@ -50,6 +50,27 @@ test('SVG styles cannot reference external resources or imports', () => {
     validateImageBytes(Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"><style>rect{fill:url(#gradient)}</style><rect width="10" height="10"/></svg>'), DEFAULTS),
     'image/svg+xml',
   )
+})
+
+test('CSS escape obfuscation cannot hide external imports or URLs', () => {
+  const svg = css => Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg"><style>${css}</style><rect width="10" height="10"/></svg>`)
+  // Raw forms stay rejected.
+  assert.throws(() => validateImageBytes(svg('@import url(https://example.test/x.css);'), DEFAULTS), /external resources/)
+  assert.throws(() => validateImageBytes(svg('rect{fill:url(https://example.test/x.svg#g)}'), DEFAULTS), /external resources/)
+  // The same references spelled with CSS hex escapes.
+  assert.throws(() => validateImageBytes(svg(String.raw`@\69 mport url(https://example.test/x.css);`), DEFAULTS), /external resources/)
+  assert.throws(() => validateImageBytes(svg(String.raw`@\69 mport "https://example.test/x.css";`), DEFAULTS), /external resources/)
+  assert.throws(() => validateImageBytes(svg(String.raw`@\49 MPORT url(//example.test/x.css);`), DEFAULTS), /external resources/)
+  assert.throws(() => validateImageBytes(svg(String.raw`rect{fill:url(\68 ttps://example.test/x.svg#g)}`), DEFAULTS), /external resources/)
+  assert.throws(() => validateImageBytes(svg(String.raw`rect{fill:url(\2f \2f example.test/x.svg#g)}`), DEFAULTS), /external resources/)
+
+  // Decoding must not reject an escaped local fragment reference.
+  assert.equal(validateImageBytes(svg(String.raw`rect{fill:url(\23 gradient)}`), DEFAULTS), 'image/svg+xml')
+
+  assert.equal(decodeCssEscapes(String.raw`@\69 mport`), '@import')
+  assert.equal(decodeCssEscapes(String.raw`url(\68 ttps://evil.test/x)`), 'url(https://evil.test/x)')
+  assert.equal(decodeCssEscapes(String.raw`\2f \2f evil.test`), '//evil.test')
+  assert.equal(decodeCssEscapes('a\\\nb'), 'ab')
 })
 
 test('stored avatar lookups reject path-like extensions', async () => {

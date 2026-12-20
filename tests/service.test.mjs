@@ -370,6 +370,74 @@ test('interleaved saves preserve memory notes and keep handles and commands uniq
   }
 })
 
+test('interleaved team saves keep both edits and never reference a deleted expert', async () => {
+  const h = await createHarness()
+  try {
+    const ada = await h.service.saveExpert({ name: 'Ada', role: 'Analyst', instructions: 'Analyze.' })
+    const grace = await h.service.saveExpert({ name: 'Grace', role: 'Engineer', instructions: 'Build.' })
+    const linus = await h.service.saveExpert({ name: 'Linus', role: 'Reviewer', instructions: 'Review.' })
+    const team = await h.service.saveTeam({ name: 'Growth Studio', description: 'Original description.', expertIds: [ada.id] })
+
+    // The owner form renames while the lead tool changes the description:
+    // neither request carries the other field, so both edits must survive.
+    await Promise.all([
+      h.service.saveTeam({ id: team.id, name: 'Growth Lab' }),
+      h.service.saveTeam({ id: team.id, description: 'Updated description.' }),
+    ])
+    let stored = h.service.catalog().teams.find(item => item.id === team.id)
+    assert.equal(stored.name, 'Growth Lab')
+    assert.equal(stored.description, 'Updated description.')
+    assert.deepEqual(stored.expertIds, [ada.id])
+    assert.equal(stored.command, team.command)
+    assert.equal(stored.leaderId, ada.id)
+    assert.match(h.commands.get(team.command).description, /Growth Lab/)
+
+    // Members and description edited at the same time merge the same way.
+    await Promise.all([
+      h.service.saveTeam({ id: team.id, expertIds: [ada.id, grace.id] }),
+      h.service.saveTeam({ id: team.id, description: 'Members and description.' }),
+    ])
+    stored = h.service.catalog().teams.find(item => item.id === team.id)
+    assert.deepEqual(stored.expertIds, [ada.id, grace.id])
+    assert.equal(stored.description, 'Members and description.')
+    assert.equal(stored.leaderId, ada.id)
+
+    // A deletion racing a member save must settle consistently: either the
+    // save wins and the deletion is refused, or the deletion wins and the save
+    // is rejected instead of leaving a team that references a missing expert.
+    const lab = await h.service.saveTeam({ name: 'Lab', expertIds: [ada.id] })
+    const [deleted, saved] = await Promise.allSettled([
+      h.service.deleteExpert(linus.id),
+      h.service.saveTeam({ id: lab.id, expertIds: [ada.id, linus.id] }),
+    ])
+    const finalLab = h.service.catalog().teams.find(item => item.id === lab.id)
+    if (saved.status === 'fulfilled') {
+      assert.equal(deleted.status, 'rejected')
+      assert.match(String(deleted.reason), /used by/)
+      assert.deepEqual(finalLab.expertIds, [ada.id, linus.id])
+      assert.ok(h.service.catalog().experts.some(item => item.id === linus.id))
+    } else {
+      assert.equal(deleted.status, 'fulfilled')
+      assert.match(String(saved.reason), /Expert not found/)
+      assert.deepEqual(finalLab.expertIds, [ada.id])
+      assert.equal(h.service.catalog().experts.some(item => item.id === linus.id), false)
+    }
+
+    // A team stored before this check existed may still name a missing expert.
+    // Unrelated edits keep working and drop the stale member.
+    const legacy = { ...structuredClone(h.store.snapshot().teams[lab.id]), id: 'team_legacy_dangling', command: 'legacy-dangling' }
+    legacy.expertIds = [ada.id, 'exp_missing_legacy']
+    legacy.leaderId = ada.id
+    await h.store.transact(draft => { draft.teams[legacy.id] = legacy })
+    const healed = await h.service.saveTeam({ id: legacy.id, description: 'Legacy team renamed.' })
+    assert.deepEqual(healed.expertIds, [ada.id])
+    assert.equal(healed.leaderId, ada.id)
+  } finally {
+    h.dispose()
+    await rm(h.rootDir, { recursive: true, force: true })
+  }
+})
+
 test('reload restores prompts for active roots and existing expert children', async () => {
   const h = await createHarness()
   try {
