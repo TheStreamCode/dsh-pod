@@ -8,7 +8,7 @@ const clientPath = fileURLToPath(new URL('../client.js', import.meta.url))
 
 async function loadClient(fetchImpl = async () => { throw new Error('not used') }, extraGlobals = {}) {
   const source = await readFile(clientPath, 'utf8')
-  const captured = { definitions: [], slots: [], dictionaries: [], languages: [] }
+  const captured = { definitions: [], slots: [], dictionaries: [], languages: [], mentionSources: [] }
   const React = {
     Fragment: 'Fragment',
     createElement() { return null },
@@ -41,7 +41,13 @@ async function loadClient(fetchImpl = async () => { throw new Error('not used') 
           },
           effect(fn) { return fn() },
           get(name) {
-            if (name === 'inputTriggers') return { registerSource(source) { captured.mentionSource = source; return () => {} } }
+            if (name === 'inputTriggers') return {
+              registerSource(source) {
+                captured.mentionSources.push(source)
+                captured.mentionSource = source
+                return () => {}
+              },
+            }
             return undefined
           },
         }
@@ -123,7 +129,7 @@ test('the Choose image label aligns with native buttons', async () => {
   assert.match(source, /\.dx-file input \{[^}]*height:100%;/)
 })
 
-test('@mention source is registered for active team experts and inserts a stable handle', async () => {
+test('@mention sources expose teams and active-team experts while inserting a stable handle', async () => {
   const ok = payload => ({ ok: true, async json() { return { ok: true, ...payload } } })
   const captured = await loadClient(async url => {
     if (String(url).endsWith('/catalog')) return ok({
@@ -132,11 +138,13 @@ test('@mention source is registered for active team experts and inserts a stable
         { id: 'exp_b', name: 'Grace Hopper', role: 'Engineer', handle: 'grace' },
       ],
       teams: [],
+      limits: { maxTeamMembers: 8, maxExpertsPerChat: 1 },
     })
-    if (String(url).includes('/sessions/')) return ok({ session: { team: { expertIds: ['exp_a'] } } })
+    if (String(url).includes('/sessions/')) return ok({ session: { team: { expertIds: ['exp_a'] }, instances: [], isRoot: true } })
     throw new Error(`unexpected fetch ${url}`)
   })
-  const source = captured.mentionSource
+  assert.deepEqual(captured.mentionSources.map(item => item.name), ['Teams', 'Experts'])
+  const source = captured.mentionSources.find(item => item.name === 'Experts')
   assert.equal(source.trigger, '@')
   assert.equal(source.name, 'Experts')
   assert.equal(source.order, -10)
@@ -148,6 +156,67 @@ test('@mention source is registered for active team experts and inserts a stable
   const picked = source.onPick({ candidate: candidates[0] })
   assert.equal(picked.text, '@ada-lovelace ')
   assert.equal(picked.continue, false)
+})
+
+test('the Teams @ source activates a team from the composer and filters out direct chats', async () => {
+  const ok = payload => ({ ok: true, async json() { return { ok: true, ...payload } } })
+  const requests = []
+  let direct = false
+  const captured = await loadClient(async (url, init = {}) => {
+    const target = String(url)
+    requests.push({ target, method: init.method ?? 'GET', body: init.body })
+    if (target.endsWith('/catalog')) return ok({
+      experts: [{ id: 'exp_a', name: 'Ada Lovelace', role: 'Analyst', handle: 'ada' }],
+      teams: [{ id: 'team_lab', name: 'Lab Team', description: 'Research crew', command: 'lab', expertIds: ['exp_a'] }],
+      limits: { maxTeamMembers: 8, maxExpertsPerChat: 1 },
+    })
+    if (target.includes('/sessions/session-main/team') && init.method === 'PUT') {
+      return ok({ session: { isRoot: true, activeTeamId: 'team_lab', instances: [], team: null } })
+    }
+    if (target.includes('/sessions/session-main')) {
+      return ok({ session: direct
+        ? { isRoot: true, direct: { expertId: 'exp_a' }, activeTeamId: null, instances: [] }
+        : { isRoot: true, direct: null, activeTeamId: null, team: null, instances: [] } })
+    }
+    throw new Error(`unexpected fetch ${url}`)
+  })
+  const teams = captured.mentionSources.find(item => item.name === 'Teams')
+  assert.ok(teams)
+  assert.equal(teams.order, -11)
+  const candidates = await teams.candidates({ sessionId: 'session-main' }, { query: 'lab' })
+  assert.equal(candidates.length, 1)
+  assert.equal(candidates[0].name, 'lab')
+  assert.equal(candidates[0].label, 'Lab Team')
+  assert.equal(candidates[0].value, 'team_lab')
+  assert.match(candidates[0].description, /1\/8 experts/)
+  const outcome = teams.onPick({ action: 'pick', session: { sessionId: 'session-main' }, candidate: candidates[0] })
+  assert.equal(outcome.text, '')
+  assert.equal(outcome.continue, false)
+  await new Promise(resolve => setTimeout(resolve, 0))
+  const put = requests.find(request => request.method === 'PUT')
+  assert.ok(put)
+  assert.equal(JSON.parse(put.body).teamId, 'team_lab')
+  direct = true
+  assert.equal((await teams.candidates({ sessionId: 'session-main' }, { query: '' })).length, 0)
+})
+
+test('@ expert suggestions keep only the already-invoked expert after the one-expert chat budget is used', async () => {
+  const ok = payload => ({ ok: true, async json() { return { ok: true, ...payload } } })
+  const captured = await loadClient(async url => {
+    if (String(url).endsWith('/catalog')) return ok({
+      experts: [
+        { id: 'exp_a', name: 'Ada Lovelace', role: 'Analyst', handle: 'ada' },
+        { id: 'exp_b', name: 'Grace Hopper', role: 'Engineer', handle: 'grace' },
+      ],
+      teams: [],
+      limits: { maxTeamMembers: 8, maxExpertsPerChat: 1 },
+    })
+    if (String(url).includes('/sessions/')) return ok({ session: { team: { expertIds: ['exp_a', 'exp_b'] }, instances: [{ expertId: 'exp_a' }] } })
+    throw new Error(`unexpected fetch ${url}`)
+  })
+  const source = captured.mentionSources.find(item => item.name === 'Experts')
+  const candidates = await source.candidates({ sessionId: 'session-main' }, { query: '' })
+  assert.deepEqual(candidates.map(candidate => candidate.name), ['ada'])
 })
 
 test('Experts 2.0 UI exposes direct chat, memory, accessible confirms and chat actions', async () => {
@@ -182,16 +251,25 @@ test('team dock is a transparent, composer-width strip without duplicated team c
   assert.match(source, /max-width:calc\(var\(--dsh-composer-card-max-width,720px\)/)
   assert.match(source, /\.dx-dock-inner \{[^}]*padding:0 2px; border:0; border-radius:0; background:transparent; box-shadow:none;/)
   assert.match(source, /className: 'dx-dock-people'/)
-  assert.match(source, /function TeamPicker\(/)
-  assert.match(source, /role: 'menuitemradio'/)
-  assert.match(source, /h\(TeamPicker, \{ t, teams, value: team\.id, label: t\('dock\.switchLabel'\)/)
-  assert.match(source, /triggerClass: 'dx-dock-picker-choose'/)
-  assert.match(source, /\.dx-team-menu \{ position:absolute; z-index:120;/)
-  assert.match(source, /background:var\(--dsw-alias-bg-layer-2\)/)
-  assert.match(source, /event\.key === 'Escape'/)
+  assert.doesNotMatch(source, /function TeamPicker\(/)
+  assert.doesNotMatch(source, /dx-team-picker|dx-team-menu|dx-team-option/)
+  assert.doesNotMatch(source, /Choose an expert team/)
+  assert.doesNotMatch(source, /'dock\.choose'|'dock\.switchLabel'|'dock\.teamMenuTitle'/)
+  assert.match(source, /if \(!view\.activeTeamId\) \{\s+if \(!notice\) return null/)
+  assert.match(source, /h\('span', \{ className: 'dx-dock-name', title: team\.name \}, team\.name\)/)
+  assert.match(source, /className: 'dx-dock-btn', onClick: \(\) => runtime\.layout\?\.selectPanel\?\.\('experts'\)/)
   assert.doesNotMatch(source, /dx-dock-select/)
   assert.doesNotMatch(source, /dx-dock-pill/)
   assert.doesNotMatch(source, /background:var\(--dsw-alias-bg-layer-1\); box-shadow:0 4px 18px/)
+})
+
+test('the team editor enforces the fixed eight-member cap in its controls', async () => {
+  const source = await readFile(clientPath, 'utf8')
+  assert.match(source, /const maxMembers = catalog\?\.limits\?\.maxTeamMembers \?\? 8/)
+  assert.match(source, /if \(previous\.length >= maxMembers\) return previous/)
+  assert.match(source, /disabled: !memberIds\.includes\(expert\.id\) && memberIds\.length >= maxMembers/)
+  assert.match(source, /'editor\.membersCount': '\{count\}\/\{limit\} selected'/)
+  assert.match(source, /'editor\.membersLimit': 'A team can contain at most \{limit\} experts\.'/)
 })
 
 test('the /experts slash-menu row receives the Experts glyph in both themes', async () => {

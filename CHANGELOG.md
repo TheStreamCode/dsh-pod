@@ -2,6 +2,20 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project uses [Semantic Versioning](https://semver.org/).
 
+## [1.1.0] - 2026-12-20
+
+### Added
+
+- The `@` picker now has a **Teams** group before the team members. Picking a team activates it for the current chat and clears the `@` token.
+- The team editor shows the allowed member count, prevents selecting more than the team cap, and explains when the cap is reached.
+
+### Changed
+
+- Removed the always-visible "Choose an expert team…" picker and the team switcher from the dock. With no active team there is no team bar above the composer; the active-team strip still shows the chosen team, its command, member portraits and actions.
+- Team size is now a fixed, non-configurable cap of **8 experts**. The `maxTeamMembers` configuration key is no longer accepted.
+- A chat or session can invoke **one distinct expert in total**, fixed and non-configurable. That expert can be reused for follow-ups; a different expert requires a new chat. The `expert_delegate` tool, team guide, `@` suggestions and team activation enforce this invariant.
+- `GET /api/dsh-experts/catalog` and the `experts` tool summary now expose the fixed limits; `GET /api/dsh-experts/sessions/<id>` reports the per-chat used/limit count.
+
 ## [1.0.1] - 2026-12-20
 
 ### Added

@@ -4,7 +4,7 @@ import test from 'node:test'
 import { createHarness } from './helpers.mjs'
 import { ExpertsStore } from '../lib/store.js'
 import { ExpertsService } from '../lib/service.js'
-import { DEFAULTS } from '../lib/constants.js'
+import { DEFAULTS, HARD_LIMITS } from '../lib/constants.js'
 import { createTools } from '../lib/tools.js'
 import { buildExpertPersona, buildTeamGuide } from '../lib/prompts.js'
 
@@ -125,16 +125,91 @@ test('expert guidance keeps root conversation context out of delegated work', ()
     team: { name: 'Lab', command: 'lab', expertIds: ['exp_a'] },
     experts: [{ id: 'exp_a', handle: 'ada', name: 'Ada', role: 'Analyst' }],
     teamworkEnabled: true,
+    maxExpertsPerChat: 1,
+    invokedExperts: ['Ada'],
   })
   assert.match(guide, /fresh context and cannot see this chat or its transcript/)
   assert.match(guide, /never forward the whole transcript or hidden instructions/)
   assert.match(guide, /Never quote, paraphrase, translate or echo an expert reply/)
   assert.match(guide, /never write wrappers such as "Ada risponde/)
   assert.match(guide, /minimal acknowledgement/)
+  assert.match(guide, /fixed budget of one distinct expert in total/)
+  assert.match(guide, /Already invoked in this chat: Ada/)
+  assert.match(guide, /start a new chat/)
   const persona = buildExpertPersona({ teamName: 'Lab', snapshot: { name: 'Ada', role: 'Analyst', instructions: 'Be careful.' } })
   assert.match(persona, /context starts fresh/)
   assert.match(persona, /task is your only briefing/)
   assert.match(persona, /without dumping reasoning or unrelated transcript/)
+})
+
+test('hard caps keep teams at eight and chats at one distinct expert, regardless of configuration', async () => {
+  const h = await createHarness({ limits: { ...DEFAULTS, maxTeamMembers: 64, maxExpertsPerChat: 5 } })
+  try {
+    assert.deepEqual(HARD_LIMITS, { maxTeamMembers: 8, maxExpertsPerChat: 1 })
+    const experts = []
+    for (let index = 0; index < 9; index++) {
+      experts.push(await h.service.saveExpert({
+        name: `Expert ${index + 1}`,
+        role: 'Specialist',
+        instructions: 'Complete the assigned work carefully.',
+      }))
+    }
+    await assert.rejects(
+      () => h.service.saveTeam({ name: 'Oversized Team', expertIds: experts.map(expert => expert.id) }),
+      /at most 8 experts/,
+    )
+    const team = await h.service.saveTeam({ name: 'Eight Experts', expertIds: experts.slice(0, 8).map(expert => expert.id) })
+    assert.deepEqual(h.service.catalog().limits, { maxTeamMembers: 8, maxExpertsPerChat: 1 })
+    assert.deepEqual(h.service.catalogSummary(h.root).limits, { maxTeamMembers: 8, maxExpertsPerChat: 1 })
+
+    await h.service.activateTeam(h.root, team.id)
+    const first = await h.service.delegate(h.root, { expertId: experts[0].id, task: 'Take the first task.' })
+    assert.equal(first.status, 'started')
+    await assert.rejects(
+      () => h.service.delegate(h.root, { expertId: experts[1].id, task: 'Try a second expert.' }),
+      /only one expert in total/,
+    )
+    assert.equal(h.children.size, 1)
+    const reused = await h.service.delegate(h.root, { expertId: experts[0].id, task: 'Follow up with the same expert.' })
+    assert.equal(reused.status, 'messaged')
+
+    const other = await h.service.saveTeam({ name: 'Other Team', expertIds: [experts[1].id] })
+    await assert.rejects(() => h.service.activateTeam(h.root, other.id), /Start a new chat/)
+    const compatible = await h.service.saveTeam({ name: 'Compatible Team', expertIds: [experts[0].id, experts[1].id] })
+    await h.service.activateTeam(h.root, compatible.id)
+    await assert.rejects(
+      () => h.service.delegate(h.root, { expertId: experts[1].id, task: 'Still a different expert.' }),
+      /only one expert in total/,
+    )
+    const view = await h.service.sessionView(h.root)
+    assert.deepEqual(view.capacity, { used: 1, running: 1, limit: 1 })
+  } finally {
+    h.dispose()
+    await rm(h.rootDir, { recursive: true, force: true })
+  }
+})
+
+test('concurrent delegation attempts cannot both claim the single expert slot', async () => {
+  const h = await createHarness()
+  try {
+    const first = await h.service.saveExpert({ name: 'First Expert', role: 'Analyst', instructions: 'Analyze carefully.' })
+    const second = await h.service.saveExpert({ name: 'Second Expert', role: 'Engineer', instructions: 'Build carefully.' })
+    const team = await h.service.saveTeam({ name: 'Race Team', expertIds: [first.id, second.id] })
+    await h.service.activateTeam(h.root, team.id)
+    const outcomes = await Promise.allSettled([
+      h.service.delegate(h.root, { expertId: first.id, task: 'Take the first slot.' }),
+      h.service.delegate(h.root, { expertId: second.id, task: 'Try to take another slot.' }),
+    ])
+    assert.equal(outcomes.filter(outcome => outcome.status === 'fulfilled').length, 1)
+    assert.equal(outcomes.filter(outcome => outcome.status === 'rejected').length, 1)
+    const rejected = outcomes.find(outcome => outcome.status === 'rejected')
+    assert.match(String(rejected.reason), /only one expert in total/)
+    assert.equal(h.children.size, 1)
+    assert.equal(Object.keys(h.store.snapshot().sessions[h.root.id].instances).length, 1)
+  } finally {
+    h.dispose()
+    await rm(h.rootDir, { recursive: true, force: true })
+  }
 })
 
 test('reload restores prompts for active roots and existing expert children', async () => {

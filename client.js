@@ -8,6 +8,18 @@ window.__ModuleLoader__.load({
     const API_BASE = 'api/dsh-experts'
     const GAZE_PACK_SIZE = 32
     const runtime = { locale: undefined, layout: undefined, uiWorkspace: undefined }
+    const clientEvents = new Set()
+
+    function emitClientEvent(event) {
+      for (const listener of [...clientEvents]) {
+        try { listener(event) } catch { /* an isolated listener cannot break the picker */ }
+      }
+    }
+
+    function subscribeClientEvents(listener) {
+      clientEvents.add(listener)
+      return () => clientEvents.delete(listener)
+    }
 
     const EN = {
       'page.nav': 'Pod',
@@ -106,7 +118,9 @@ window.__ModuleLoader__.load({
       'editor.commandHint': 'Lowercase letters, digits, underscore or hyphen. Leave empty on a new team to derive it from the name.',
       'editor.commandPreview': 'Call it in chat with /{command} [task]',
       'editor.members': 'Experts in this team',
-      'editor.membersHint': 'Select the experts that belong to this team.',
+      'editor.membersHint': 'Select up to {limit} experts for this team.',
+      'editor.membersCount': '{count}/{limit} selected',
+      'editor.membersLimit': 'A team can contain at most {limit} experts.',
       'editor.noExperts': 'Create an expert first, then add it to the team.',
       'editor.close': 'Close',
       'editor.required': 'Name, role and instructions are required.',
@@ -162,7 +176,6 @@ window.__ModuleLoader__.load({
       'editor.discard': 'Discard changes',
       'editor.keepEditing': 'Keep editing',
       'model.chat': 'Chat model',
-      'dock.choose': 'Choose an expert team…',
       'dock.manage': 'Manage',
       'dock.disable': 'Disable',
       'dock.enableTeamwork': 'Enable Agent teamwork',
@@ -176,10 +189,12 @@ window.__ModuleLoader__.load({
       'dock.memory': 'Memory',
       'dock.pinnedModel': 'Pinned model',
       'dock.ready': 'Ready',
-      'dock.capacity': '{running}/{limit} active',
-      'dock.switchLabel': 'Active expert team',
-      'dock.teamMenuTitle': 'Expert teams',
+      'dock.capacity': '{used}/{limit} expert used',
       'dock.loadError': 'The expert team status is unavailable.',
+      'mention.teamsGroup': 'Teams',
+      'mention.teamDescription': '{count}/{limit} experts',
+      'mention.teamActive': 'active',
+      'mention.teamFailed': 'The expert team could not be activated.',
       'chat.fallbackRole': 'Expert',
       'chat.concludedAfterMessage': 'Finished after sending a message.',
       'chat.noClosing': 'Finished without a closing message.',
@@ -572,6 +587,9 @@ window.__ModuleLoader__.load({
         tick()
         return () => { alive = false; if (timer) clearTimeout(timer) }
       }, [reload, poll])
+      useEffect(() => subscribeClientEvents(event => {
+        if (event?.type === 'session-changed' && event.sessionId === sessionId) void reload()
+      }), [reload, sessionId])
       return { view, setView, error, reload }
     }
 
@@ -778,24 +796,6 @@ window.__ModuleLoader__.load({
 .dx-dock-direct-id { display:flex; align-items:center; gap:7px; min-width:0; }
 .dx-dock-direct-copy { display:flex; align-items:baseline; gap:6px; flex-wrap:wrap; min-width:0; }
 .dx-dock-actions { display:flex; align-items:center; gap:1px; margin-left:auto; flex-wrap:wrap; }
-.dx-team-picker { position:relative; display:inline-flex; min-width:0; }
-.dx-team-picker-trigger { display:inline-flex; align-items:center; gap:4px; max-width:220px; height:24px; padding:0 4px; border:0; border-radius:6px; background:transparent; color:var(--dsw-alias-label-primary); font:inherit; font-size:12px; font-weight:600; cursor:pointer; }
-.dx-team-picker-trigger:hover,.dx-team-picker-trigger[aria-expanded="true"] { background:var(--dsw-alias-interactive-bg-hover); }
-.dx-team-picker-trigger:disabled { opacity:.55; cursor:default; }
-.dx-team-picker-label { min-width:0; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
-.dx-team-picker-chevron { flex:none; opacity:.65; transition:transform .14s ease; }
-.dx-team-picker-trigger[aria-expanded="true"] .dx-team-picker-chevron { transform:rotate(180deg); }
-.dx-dock-picker-choose { max-width:260px; font-weight:500; color:var(--dsw-alias-label-secondary); padding-left:2px; margin-left:-4px; }
-.dx-dock-picker-choose:hover,.dx-dock-picker-choose[aria-expanded="true"] { color:var(--dsw-alias-label-primary); }
-.dx-team-menu { position:absolute; z-index:120; bottom:calc(100% + 6px); left:0; display:flex; flex-direction:column; gap:1px; min-width:232px; max-width:min(310px,calc(100vw - 32px)); max-height:260px; overflow-y:auto; padding:4px; border:1px solid var(--dsw-alias-border-l1); border-radius:10px; background:var(--dsw-alias-bg-layer-2); box-shadow:var(--dsw-elevation-panel,0 8px 24px color-mix(in srgb,var(--dsw-alias-bg-mask-drop) 35%,transparent)); color:var(--dsw-alias-label-primary); }
-.dx-team-menu-label { padding:5px 7px 3px; color:var(--dsw-alias-label-tertiary); font-size:10px; font-weight:600; letter-spacing:.05em; line-height:1.3; text-transform:uppercase; }
-.dx-team-option { display:flex; align-items:center; gap:8px; width:100%; min-height:34px; padding:5px 7px; border:0; border-radius:7px; background:transparent; color:var(--dsw-alias-label-primary); font:inherit; font-size:12.5px; text-align:left; cursor:pointer; }
-.dx-team-option:hover,.dx-team-option:focus,.dx-team-option:focus-visible { background:var(--dsw-alias-interactive-bg-hover); outline:none; }
-.dx-team-option[aria-checked="true"] { background:color-mix(in srgb,var(--dsw-alias-brand-primary) 11%,transparent); }
-.dx-team-option-copy { display:flex; flex-direction:column; gap:1px; min-width:0; flex:1; }
-.dx-team-option-name { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:550; }
-.dx-team-option-command { color:var(--dsw-alias-label-tertiary); font:500 10.5px ui-monospace,SFMono-Regular,Consolas,monospace; }
-.dx-team-option-check { flex:none; color:var(--dsw-alias-brand-primary); }
 .dx-dock-btn { height:24px; border:0; border-radius:6px; background:transparent; color:var(--dsw-alias-label-tertiary); font:inherit; font-size:11.5px; font-weight:500; padding:0 6px; cursor:pointer; }
 .dx-dock-btn:hover { background:var(--dsw-alias-interactive-bg-hover); color:var(--dsw-alias-label-primary); }
 .dx-dock-btn:disabled { opacity:.55; cursor:default; }
@@ -860,7 +860,6 @@ window.__ModuleLoader__.load({
   .dx-routine-fields { grid-template-columns:1fr; }
   .dx-dock-inner { gap:4px 7px; }
   .dx-dock-actions { margin-left:auto; }
-  .dx-dock-picker-choose { max-width:185px; }
   .dx-msg { gap:4px; }
   .dx-msg-bubble { padding:0; }
 }
@@ -1353,6 +1352,7 @@ window.__ModuleLoader__.load({
     function TeamEditor({ item, catalog, onClose, onSaved, Portal }) {
       const t = useT()
       const editing = Boolean(item?.id)
+      const maxMembers = catalog?.limits?.maxTeamMembers ?? 8
       const [name, setName] = useState(item?.name ?? '')
       const [description, setDescription] = useState(item?.description ?? '')
       const [command, setCommand] = useState(item?.command ?? '')
@@ -1389,12 +1389,20 @@ window.__ModuleLoader__.load({
         }
       }, [onClose])
       function toggle(id) {
-        setMemberIds(previous => previous.includes(id) ? previous.filter(value => value !== id) : [...previous, id])
+        setMemberIds(previous => {
+          if (previous.includes(id)) return previous.filter(value => value !== id)
+          if (previous.length >= maxMembers) return previous
+          return [...previous, id]
+        })
       }
       const derived = command.trim().toLowerCase() || (name.trim() ? name.trim().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 28) : 'team')
       async function save(event) {
         event.preventDefault()
         if (busy) return
+        if (memberIds.length > maxMembers) {
+          setError(t('editor.membersLimit', { limit: maxMembers }))
+          return
+        }
         setBusy(true)
         setError('')
         try {
@@ -1423,12 +1431,12 @@ window.__ModuleLoader__.load({
             h('p', { className: 'dx-hint' }, `${t('editor.commandHint')} ${t('editor.commandPreview', { command: derived })}`),
             h('div', { className: 'dx-field' }, h('label', { htmlFor: 'dx-team-description' }, t('editor.description')), h('textarea', { id: 'dx-team-description', className: 'dx-textarea', value: description, onChange: e => setDescription(e.target.value), placeholder: t('editor.descriptionPlaceholder'), maxLength: 500 })),
             h('div', { className: 'dx-field' },
-              h('span', { className: 'dx-field-label' }, t('editor.members')),
-              h('p', { className: 'dx-hint' }, t('editor.membersHint')),
+              h('span', { className: 'dx-field-label' }, t('editor.members'), h('span', { className: 'dx-count' }, t('editor.membersCount', { count: memberIds.length, limit: maxMembers }))),
+              h('p', { className: 'dx-hint' }, t('editor.membersHint', { limit: maxMembers })),
               (catalog?.experts?.length ?? 0) === 0
                 ? h('div', { className: 'dx-empty' }, h('p', null, t('editor.noExperts')))
                 : h('div', { className: 'dx-checks' }, catalog.experts.map(expert => h('label', { key: expert.id, className: 'dx-check' },
-                    h('input', { type: 'checkbox', checked: memberIds.includes(expert.id), onChange: () => toggle(expert.id) }),
+                    h('input', { type: 'checkbox', checked: memberIds.includes(expert.id), disabled: !memberIds.includes(expert.id) && memberIds.length >= maxMembers, title: !memberIds.includes(expert.id) && memberIds.length >= maxMembers ? t('editor.membersLimit', { limit: maxMembers }) : undefined, onChange: () => toggle(expert.id) }),
                     h(Avatar, { avatar: expert.avatar, name: expert.name, size: 30 }),
                     h('span', { className: 'dx-check-copy' }, h('span', { className: 'dx-check-name' }, expert.name), h('span', { className: 'dx-check-role' }, expert.role)),
                   ))),
@@ -1676,110 +1684,19 @@ window.__ModuleLoader__.load({
       )
     }
 
-    function TeamPicker({ t, teams, value, label, disabled, onChange, triggerClass = '', leading = null }) {
-      const [open, setOpen] = useState(false)
-      const [activeIndex, setActiveIndex] = useState(0)
-      const rootRef = useRef(null)
-      const triggerRef = useRef(null)
-      const optionRefs = useRef([])
-      const selectedIndex = Math.max(0, teams.findIndex(team => team.id === value))
-      const selectedName = value ? teams.find(team => team.id === value)?.name : undefined
-      useEffect(() => {
-        if (open) optionRefs.current[activeIndex]?.focus()
-      }, [open, activeIndex])
-      useEffect(() => {
-        if (!open) return
-        const onPointer = event => {
-          if (!rootRef.current?.contains(event.target)) setOpen(false)
-        }
-        document.addEventListener('pointerdown', onPointer, true)
-        return () => document.removeEventListener('pointerdown', onPointer, true)
-      }, [open])
-      function openMenu() {
-        if (disabled) return
-        setActiveIndex(selectedIndex)
-        setOpen(true)
-      }
-      function closeMenu(returnFocus = false) {
-        setOpen(false)
-        if (returnFocus) triggerRef.current?.focus()
-      }
-      function pick(teamId) {
-        closeMenu(true)
-        if (teamId !== value) onChange(teamId)
-      }
-      function onTriggerKeyDown(event) {
-        if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
-        event.preventDefault()
-        setActiveIndex(selectedIndex)
-        setOpen(true)
-      }
-      function onMenuKeyDown(event) {
-        if (event.key === 'Escape') {
-          event.preventDefault()
-          event.stopPropagation()
-          closeMenu(true)
-        } else if (event.key === 'ArrowDown') {
-          event.preventDefault()
-          setActiveIndex(index => (index + 1) % teams.length)
-        } else if (event.key === 'ArrowUp') {
-          event.preventDefault()
-          setActiveIndex(index => (index - 1 + teams.length) % teams.length)
-        } else if (event.key === 'Home') {
-          event.preventDefault()
-          setActiveIndex(0)
-        } else if (event.key === 'End') {
-          event.preventDefault()
-          setActiveIndex(teams.length - 1)
-        }
-      }
-      return h('div', {
-        className: 'dx-team-picker', ref: rootRef,
-        onBlur: event => { if (open && !event.currentTarget.contains(event.relatedTarget)) setOpen(false) },
-      },
-        h('button', {
-          type: 'button', ref: triggerRef, disabled, title: label,
-          className: `dx-team-picker-trigger${triggerClass ? ` ${triggerClass}` : ''}`,
-          'aria-haspopup': 'menu', 'aria-expanded': open,
-          onClick: () => { if (open) closeMenu(false); else openMenu() },
-          onKeyDown: onTriggerKeyDown,
-        },
-          leading,
-          h('span', { className: 'dx-team-picker-label' }, selectedName || label),
-          h('svg', { className: 'dx-team-picker-chevron', width: 12, height: 12, viewBox: '0 0 16 16', fill: 'none', 'aria-hidden': true },
-            h('path', { d: 'M4 6l4 4 4-4', stroke: 'currentColor', strokeWidth: 1.5, strokeLinecap: 'round', strokeLinejoin: 'round' }),
-          ),
-        ),
-        open ? h('div', { className: 'dx-team-menu', role: 'menu', 'aria-label': label, onKeyDown: onMenuKeyDown },
-          h('div', { className: 'dx-team-menu-label' }, t('dock.teamMenuTitle')),
-          teams.map((team, index) => {
-            const selected = team.id === value
-            return h('button', {
-              key: team.id, type: 'button', role: 'menuitemradio', 'aria-checked': selected,
-              tabIndex: activeIndex === index ? 0 : -1, className: 'dx-team-option',
-              ref: element => { optionRefs.current[index] = element },
-              onClick: () => pick(team.id), onMouseEnter: () => setActiveIndex(index),
-            },
-              h('span', { className: 'dx-team-option-copy' },
-                h('span', { className: 'dx-team-option-name' }, team.name),
-                h('span', { className: 'dx-team-option-command' }, `/${team.command}`),
-              ),
-              selected ? h('svg', { className: 'dx-team-option-check', width: 14, height: 14, viewBox: '0 0 16 16', fill: 'none', 'aria-hidden': true },
-                h('path', { d: 'M3.5 8.5l3 3 6-7', stroke: 'currentColor', strokeWidth: 1.6, strokeLinecap: 'round', strokeLinejoin: 'round' }),
-              ) : null,
-            )
-          }),
-        ) : null,
-      )
-    }
-
     function ExpertsDock({ sessionId }) {
       const t = useT()
       const { view, setView, error, reload } = useSessionView(sessionId, { poll: true })
       const { catalog, reload: reloadCatalog } = useCatalogState()
       const [busy, setBusy] = useState(false)
       const [actionError, setActionError] = useState('')
+      const [notice, setNotice] = useState('')
       useEffect(() => { reloadCatalog() }, [reloadCatalog])
+      useEffect(() => subscribeClientEvents(event => {
+        if (event?.sessionId !== sessionId) return
+        if (event.type === 'notice') setNotice(event.text)
+        else if (event.type === 'notice-clear') setNotice('')
+      }), [sessionId])
       if (!view) return error ? h('div', { className: 'dx-dock' }, h('style', null, CSS), h('div', { className: 'dx-dock-inner' }, h('span', { className: 'dx-dock-error' }, error))) : null
       if (view.direct?.expert) {
         const expert = view.direct.expert
@@ -1828,6 +1745,8 @@ window.__ModuleLoader__.load({
         try {
           const response = await api(`sessions/${encodeURIComponent(sessionId)}/team`, { method: 'PUT', body: { teamId: teamId || null } })
           setView(response.session)
+          setActionError('')
+          setNotice('')
           await reloadCatalog()
         } catch (err) {
           setActionError(err?.message || t('dock.loadError'))
@@ -1836,12 +1755,12 @@ window.__ModuleLoader__.load({
         }
       }
       if (!view.activeTeamId) {
-        if (teams.length === 0) return null
+        if (!notice) return null
         return h('div', { className: 'dx-dock dx-dock-idle' },
           h('style', null, CSS),
           h('div', { className: 'dx-dock-inner' },
-            h(TeamPicker, { t, teams, value: '', label: t('dock.choose'), disabled: busy, onChange: changeTeam, triggerClass: 'dx-dock-picker-choose', leading: h(ExpertsIcon, { size: 14 }) }),
-            actionError ? h('span', { className: 'dx-dock-error', role: 'alert' }, actionError) : null,
+            h('span', { className: 'dx-dock-error', role: 'alert' }, notice),
+            h('button', { type: 'button', className: 'dx-dock-btn', onClick: () => setNotice('') }, t('page.cancel')),
           ),
         )
       }
@@ -1851,16 +1770,14 @@ window.__ModuleLoader__.load({
       const instanceByExpert = new Map((view.instances ?? []).map(instance => [instance.expertId, instance]))
       const running = (view.instances ?? []).filter(instance => instance.activity === 'running').length
       const peopleLabel = experts.length > 0
-        ? `${experts.map(expert => `${expert.name}, ${expert.role}`).join('; ')}. ${running > 0 ? t('dock.working', { count: running }) : t('dock.ready')}${view.capacity ? ` · ${t('dock.capacity', { running: view.capacity.running, limit: view.capacity.limit })}` : ''}`
+        ? `${experts.map(expert => `${expert.name}, ${expert.role}`).join('; ')}. ${running > 0 ? t('dock.working', { count: running }) : t('dock.ready')}${view.capacity ? ` · ${t('dock.capacity', { used: view.capacity.used ?? view.capacity.running, limit: view.capacity.limit })}` : ''}`
         : t('dock.ready')
       return h('div', { className: 'dx-dock dx-dock-team' },
         h('style', null, CSS),
         h('div', { className: 'dx-dock-inner' },
           h('div', { className: 'dx-dock-label' },
             h(ExpertsIcon, { size: 14 }),
-            teams.length > 1
-              ? h(TeamPicker, { t, teams, value: team.id, label: t('dock.switchLabel'), disabled: busy, onChange: changeTeam, triggerClass: 'dx-dock-picker-active' })
-              : h('span', { className: 'dx-dock-name', title: team.name }, team.name),
+            h('span', { className: 'dx-dock-name', title: team.name }, team.name),
             h('span', { className: 'dx-dock-command' }, `/${team.command}`),
           ),
           experts.length > 0 ? h('div', { className: 'dx-dock-people', role: 'group', 'aria-label': peopleLabel, title: peopleLabel },
@@ -1885,7 +1802,7 @@ window.__ModuleLoader__.load({
             h('span', null, t('dock.teamworkOff')),
             h('button', { type: 'button', className: 'dx-dock-btn primary', disabled: busy, onClick: () => changeTeam(team.id) }, t('dock.enableTeamwork')),
           ) : null,
-          actionError || error ? h('div', { className: 'dx-dock-error', role: 'alert' }, actionError || error) : null,
+          actionError || notice || error ? h('div', { className: 'dx-dock-error', role: 'alert' }, actionError || notice || error) : null,
         ),
       )
     }
@@ -1949,6 +1866,53 @@ window.__ModuleLoader__.load({
       )
     }
 
+    async function activateTeamFromMention(sessionId, teamId) {
+      emitClientEvent({ type: 'notice-clear', sessionId })
+      try {
+        await api(`sessions/${encodeURIComponent(sessionId)}/team`, { method: 'PUT', body: { teamId } })
+        emitClientEvent({ type: 'session-changed', sessionId })
+      } catch (err) {
+        emitClientEvent({ type: 'notice', sessionId, text: err?.message || translateNow('mention.teamFailed') })
+      }
+    }
+
+    function createTeamMentionSource() {
+      return {
+        trigger: '@',
+        name: translateNow('mention.teamsGroup'),
+        order: -11,
+        async candidates(session, request) {
+          try {
+            const [catalog, view] = await Promise.all([
+              api('catalog'),
+              api(`sessions/${encodeURIComponent(session.sessionId)}`),
+            ])
+            if (view?.session?.isRoot !== true || view?.session?.direct) return []
+            const query = String(request?.query ?? '').trim().toLowerCase()
+            const limit = catalog?.limits?.maxTeamMembers ?? 8
+            const activeTeamId = view.session.activeTeamId ?? null
+            return (catalog?.teams ?? [])
+              .filter(team => !query || team.name.toLowerCase().includes(query) || team.command.includes(query) || String(team.description ?? '').toLowerCase().includes(query))
+              .map(team => ({
+                name: team.command,
+                label: team.name,
+                description: `${translateNow('mention.teamDescription', { count: team.expertIds.length, limit })}${team.id === activeTeamId ? ` · ${translateNow('mention.teamActive')}` : ''}`,
+                value: team.id,
+              }))
+          } catch {
+            return []
+          }
+        },
+        onPick(pick) {
+          if (pick.action === 'pick') {
+            const sessionId = pick.session?.sessionId
+            if (sessionId && pick.candidate?.value) void activateTeamFromMention(sessionId, pick.candidate.value)
+          }
+          return { text: '', continue: false }
+        },
+      }
+    }
+
     function createExpertMentionSource() {
       return {
         trigger: '@',
@@ -1962,10 +1926,14 @@ window.__ModuleLoader__.load({
             ])
             const team = view?.session?.team
             if (!team) return []
+            const limit = catalog?.limits?.maxExpertsPerChat ?? 1
+            const invoked = new Set((view?.session?.instances ?? []).map(instance => instance.expertId))
+            const onlyInvoked = invoked.size >= limit
             const query = String(request?.query ?? '').trim().toLowerCase()
             return team.expertIds
               .map(id => catalog?.experts?.find(expert => expert.id === id))
               .filter(Boolean)
+              .filter(expert => !onlyInvoked || invoked.has(expert.id))
               .filter(expert => !query || expert.handle.includes(query) || expert.name.toLowerCase().includes(query) || expert.role.toLowerCase().includes(query))
               .map(expert => ({
                 name: expert.handle,
@@ -1998,6 +1966,7 @@ window.__ModuleLoader__.load({
         ctx.slots.inject('conversation.chat.node', () => ctx.slots.register({ name: 'conversation.chat.node', key: 'expert-message' }, ExpertMessageNodeView))
         const triggers = ctx.get?.('inputTriggers') ?? ctx.inputTriggers
         if (triggers && typeof triggers.registerSource === 'function') {
+          ctx.effect(() => triggers.registerSource(createTeamMentionSource()), 'dsh-experts: @team mentions')
           ctx.effect(() => triggers.registerSource(createExpertMentionSource()), 'dsh-experts: @mentions')
         }
       },

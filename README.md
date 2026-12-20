@@ -12,7 +12,7 @@
 
 | | |
 | --- | --- |
-| Package | `@thestreamcode/dsh-pod` 1.0.1 |
+| Package | `@thestreamcode/dsh-pod` 1.1.0 |
 | Distribution | npm (`@thestreamcode/dsh-pod`), with GitHub and source fallbacks |
 | Type | DeepSeek Harness Host + Client plugin bundle |
 | Verified with | DSH `0.3.0-rc.4` Desktop on Windows 11 |
@@ -67,9 +67,9 @@ A direct chat shows the same transparent identity strip above the composer with 
 
 Every team has a command such as `/growth-team`. Typing the command alone activates the team in the current chat. Typing `/growth-team your task` activates the team and sends the task to the lead. The slash menu refreshes when teams are created, renamed or removed. Commands start with a lowercase letter and contain only lowercase letters, digits, underscores or hyphens, up to 32 characters. A command is rejected when it is reserved by DSH (for example `/experts`, `/compact` or `/status`), already used by another team or already registered by the native command service. Leaving the command empty on a new team derives it from the team name.
 
-In an active team chat, type `@` to pick a member by handle. The **Experts** group is listed before generic file suggestions, and the picker inserts the stable `@handle`. The lead is instructed to delegate the relevant part to that member with `expert_delegate`. A team can contain up to 16 experts.
+In a main chat, type `@` to choose a team from the **Teams** group. Picking a team activates it for the current chat and clears the `@` token; a team can be switched the same way. Once a team is active, the **Experts** group lists its members before generic file suggestions: picking one inserts its stable `@handle`, and the lead is instructed to delegate the relevant work to that member with `expert_delegate`. A team can contain at most 8 experts. A chat can invoke only one distinct expert in total; that expert can be reused for follow-ups, while a different expert or a team that omits the invoked expert requires a new chat.
 
-A team's command activates the team in the current chat and turns on DSH's native Agent Teams for that session. The compact team dock above the composer shows the Pod glyph, the team name and command, small member portraits, readiness or capacity, the running count while an expert is working, and the **Manage** and **Disable** actions. When more than one team exists, a team switcher replaces the name and opens a themed menu with the team name, command and a selected check, navigable with arrow keys, Home, End, Enter and Escape. If Agent teamwork is off, the dock says so and offers **Enable Agent teamwork**; delegation stays blocked until it is on. The right-side Session panel keeps the native shared-task board and subagent navigation.
+A team's command activates the team in the current chat and turns on DSH's native Agent Teams for that session. The compact team dock above the composer appears only while a team is active. It shows the Pod glyph, the team name and command, small member portraits, readiness or capacity, the running count while an expert is working, and the **Manage** and **Disable** actions. The team name is plain text: choose or switch teams from the `@` **Teams** group instead of a dock picker. If Agent teamwork is off, the dock says so and offers **Enable Agent teamwork**; delegation stays blocked until it is on. The right-side Session panel keeps the native shared-task board and subagent navigation.
 
 Deleting a team stops its slash command and clears the active-team association from chats that used it. Active chats keep their expert teammates and their native session history.
 
@@ -85,7 +85,7 @@ The native DSH lead remains the coordinator. Activating a team turns on Agent Te
 
 Each delegated expert is started through DSH's fresh `spawn` backend, never through the history-seeding `fork` backend. The expert's conversation starts empty: it does not receive the root chat transcript, the root team guide, direct-chat memory notes or root-only hidden instructions. The lead's `expert_delegate` brief is its only task input; DSH adds the expert persona for that instance and its normal preset and workspace context. The expert cannot edit the roster or delegate to other experts. Expert instructions shape behaviour but do not grant or remove permissions; experts inherit the session's normal tools and permissions apart from the denied roster and delegation tools.
 
-Task briefs should contain only the relevant facts, inputs, constraints and expected result. The root guide tells the lead not to paste whole transcripts or internal instructions; the expert persona tells the teammate that the lead's task is its only briefing and to return only the requested result. Only the expert's final answer, concise `send_message` updates and native completion notices return to the lead; private reasoning, full tool output and its full transcript are not forwarded. Task briefs are limited to 60,000 characters. The same expert is reused once per chat; parallel copies of one expert are not created. If the native teammate is no longer present, a later delegation starts a fresh instance with the same expert persona.
+Task briefs should contain only the relevant facts, inputs, constraints and expected result. The root guide tells the lead not to paste whole transcripts or internal instructions; the expert persona tells the teammate that the lead's task is its only briefing and to return only the requested result. Only the expert's final answer, concise `send_message` updates and native completion notices return to the lead; private reasoning, full tool output and its full transcript are not forwarded. Task briefs are limited to 60,000 characters. A chat has a fixed budget of one distinct expert: the first successful delegation chooses it, later delegations reuse it, and `expert_delegate` rejects a different expert. Start a new chat to invoke another expert. Parallel copies of one expert are not created. If the native teammate is no longer present, a later delegation starts a fresh instance with the same expert persona.
 
 If native Agent Teams or subagents are not available in the DSH profile, team activation or delegation returns a clear error instead of falling back to a custom runtime. If Agent teamwork is disabled for the active chat, the plugin reports that and asks you to re-enable it from the model menu or the team dock.
 
@@ -156,12 +156,13 @@ The `dsh-experts` row in `cordis.patch.yml` accepts this optional configuration 
 | --- | --- | --- | --- |
 | `maxExperts` | `100` | `1000` | Maximum experts in the library |
 | `maxTeams` | `50` | `1000` | Maximum teams |
-| `maxTeamMembers` | `16` | `64` | Maximum experts in one team |
 | `maxInstructionsChars` | `12000` | `100000` | Maximum expert instructions and routine prompt length |
 | `maxSvgBytes` | `256 KiB` | `8 MiB` | Maximum SVG avatar size |
 | `maxRasterBytes` | `2 MiB` | `16 MiB` | Maximum raster avatar size and avatar upload body |
 | `maxJsonBytes` | `256 KiB` | `1 MiB` | Maximum JSON request body |
 | `storageDirectory` | `dsh-experts` | | Folder under `$DSH_HOME/storages/`; keep the default for compatibility |
+
+Two caps are fixed and are not configurable: a team can contain at most **8 experts**, and a chat or session can invoke at most **1 distinct expert in total** (the same expert can be reused for follow-ups). The team editor shows the 8-member limit; attempts beyond either cap return a clear error. DSH's native subagent admission capacity remains a separate host-level constraint.
 
 Other built-in caps: expert name 60 characters, role 120, handle 32, team name 60, team description 500, team command 32, memory 50 notes of 500 characters per expert, AI brief 2,000 characters with a 60-second generation timeout, and delegation task 60,000 characters.
 
@@ -196,7 +197,7 @@ For local development, pick this folder from disk in **Add plugin**. Local-folde
 ## Limits
 
 - In a team chat, expert replies appear when they send a message or finish, not token by token. Direct expert chats use native streaming.
-- The native lead does not receive a custom portrait or persona. The same expert is reused once per chat; parallel copies of one expert are not created.
+- The native lead does not receive a custom portrait or persona. A chat or session can invoke one distinct expert in total; the same expert is reused for follow-ups and parallel copies are not created.
 - Slash commands accept text, not attachments. `/experts` and other native slash commands are reserved, so a team cannot register the same command.
 - AI-drafted fields are suggestions from the default chat model. Review them before saving. Generation needs a configured default chat model and reachable provider; the manual path does not.
 - Expert instructions shape behaviour but do not grant or remove permissions. Experts inherit the session's tools and permissions, with roster management and delegation denied. Private memory is available only in direct chats and is never injected into team chats or fresh-spawn expert contexts.
@@ -219,7 +220,7 @@ node --test
 
 `npm run validate` runs both. The checks cover the package manifest and identity, exports, every packaged `files` entry, module syntax, the `dsh-experts` bundle row and locale title, Pod tool/route/store invariants, the Gaze 3D manifest, README structure and badges, GitHub templates, workflows and license. The tests cover portrait detection and workspace-import safety, the bundled Gaze 3D pack, expert/team/slash-command persistence, direct chats, memory, routines, AI draft generation, native fresh-spawn delegation with mocked subagents, prompt boundaries and client registration and message rendering.
 
-The tests use temporary directories, synthetic experts, teams, memory notes and routine prompts, and mocked DSH services. They do not call the network, do not perform a live npm reinstall and do not exercise a live model round-trip. Pod was verified in DSH `0.3.0-rc.4` Desktop on Windows 11 for the 1.0.0 release; the 1.0.1 release changes repository scaffolding, test layout and documentation only and no new live model round-trip was run for it. Please also check UI changes in a real DSH client, with the DSH version, operating system and window size in the pull request.
+The tests use temporary directories, synthetic experts, teams, memory notes and routine prompts, and mocked DSH services. They do not call the network, do not perform a live npm reinstall and do not exercise a live model round-trip. Pod was verified in DSH `0.3.0-rc.4` Desktop on Windows 11 for the 1.0.0 release. The 1.1.0 build was loaded in DSH Desktop to confirm the Pod client loads and the idle team picker is gone; its `@` Teams picker and fixed caps are covered by the automated tests, and no new live model round-trip was run for 1.1.0. Please also check UI changes in a real DSH client, with the DSH version, operating system and window size in the pull request.
 
 See [docs/DETAIL.md](docs/DETAIL.md) for the user-facing detail guide, [CONTRIBUTING.md](CONTRIBUTING.md) for contribution scope and checks, [CHANGELOG.md](CHANGELOG.md) for release history and [SECURITY.md](SECURITY.md) for private vulnerability reports.
 

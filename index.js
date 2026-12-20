@@ -1,7 +1,7 @@
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { DEFAULTS, ROUTE_PREFIX } from './lib/constants.js'
+import { DEFAULTS, HARD_LIMITS, ROUTE_PREFIX } from './lib/constants.js'
 import { ExpertsStore } from './lib/store.js'
 import { ExpertsService } from './lib/service.js'
 import { createTools } from './lib/tools.js'
@@ -22,9 +22,9 @@ function positiveInt(value, fallback, max = Number.MAX_SAFE_INTEGER) {
 export function apply(ctx, config = {}) {
   const limits = {
     ...DEFAULTS,
+    ...HARD_LIMITS,
     maxExperts: positiveInt(config.maxExperts, DEFAULTS.maxExperts, 1000),
     maxTeams: positiveInt(config.maxTeams, DEFAULTS.maxTeams, 1000),
-    maxTeamMembers: positiveInt(config.maxTeamMembers, DEFAULTS.maxTeamMembers, 64),
     maxInstructionsChars: positiveInt(config.maxInstructionsChars, DEFAULTS.maxInstructionsChars, 100000),
     maxSvgBytes: positiveInt(config.maxSvgBytes, DEFAULTS.maxSvgBytes, 8 * 1024 * 1024),
     maxRasterBytes: positiveInt(config.maxRasterBytes, DEFAULTS.maxRasterBytes, 16 * 1024 * 1024),

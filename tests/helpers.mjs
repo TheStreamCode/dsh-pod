@@ -240,7 +240,8 @@ export async function createHarness(options = {}) {
   }
 
   const gazeDir = fileURLToPath(new URL('../assets/gaze-3d', import.meta.url))
-  const service = new ExpertsService({ ctx, store, limits: DEFAULTS, logger: ctx.logger, gazeDir })
+  const limits = options.limits ? { ...DEFAULTS, ...options.limits } : DEFAULTS
+  const service = new ExpertsService({ ctx, store, limits, logger: ctx.logger, gazeDir })
   service.start()
 
   return {
