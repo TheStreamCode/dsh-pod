@@ -9,6 +9,8 @@ window.__ModuleLoader__.load({
     const GAZE_PACK_SIZE = 32
     const runtime = { locale: undefined, layout: undefined, uiWorkspace: undefined }
     const clientEvents = new Set()
+    const sessionViewCache = new Map()
+    const sessionViewListeners = new Set()
 
     function emitClientEvent(event) {
       for (const listener of [...clientEvents]) {
@@ -19,6 +21,27 @@ window.__ModuleLoader__.load({
     function subscribeClientEvents(listener) {
       clientEvents.add(listener)
       return () => clientEvents.delete(listener)
+    }
+
+    function publishSessionView(sessionId, view) {
+      if (!sessionId) return
+      const previous = sessionViewCache.get(sessionId)
+      sessionViewCache.set(sessionId, view)
+      if (previous?.activeTeamId === view?.activeTeamId && previous?.isRoot === view?.isRoot
+        && Boolean(previous?.direct?.expert) === Boolean(view?.direct?.expert)) return
+      for (const listener of [...sessionViewListeners]) {
+        try { listener(sessionId) } catch { /* a leader badge cannot break the chat */ }
+      }
+    }
+
+    function useSessionSnapshot(sessionId) {
+      const [, setRevision] = useState(0)
+      useEffect(() => {
+        const listener = changed => { if (!changed || changed === sessionId) setRevision(value => value + 1) }
+        sessionViewListeners.add(listener)
+        return () => sessionViewListeners.delete(listener)
+      }, [sessionId])
+      return sessionViewCache.get(sessionId) ?? null
     }
 
     const EN = {
@@ -190,7 +213,10 @@ window.__ModuleLoader__.load({
       'dock.pinnedModel': 'Pinned model',
       'dock.ready': 'Ready',
       'dock.capacity': '{used}/{limit} expert used',
+      'dock.leader': 'Team leader: Lead agent',
       'dock.loadError': 'The expert team status is unavailable.',
+      'leader.badge': 'Team leader · Lead agent',
+      'leader.title': 'Answered by the native DSH lead agent. It leads the team and answers by default; mention an expert with @ to ask them directly.',
       'mention.teamsGroup': 'Teams',
       'mention.teamDescription': '{count}/{limit} experts',
       'mention.teamActive': 'active',
@@ -571,6 +597,7 @@ window.__ModuleLoader__.load({
         try {
           const payload = await api(`sessions/${encodeURIComponent(sessionId)}`)
           setView(payload.session)
+          publishSessionView(sessionId, payload.session)
           setError('')
         } catch (err) {
           setError(err?.message || translateNow('dock.loadError'))
@@ -786,6 +813,9 @@ window.__ModuleLoader__.load({
 .dx-dock-label > svg { flex:none; opacity:.75; }
 .dx-dock-name { font-size:12px; line-height:20px; font-weight:600; color:var(--dsw-alias-label-primary); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:190px; }
 .dx-dock-command { font:500 10.5px ui-monospace,SFMono-Regular,Consolas,monospace; color:var(--dsw-alias-label-tertiary); white-space:nowrap; }
+.dx-dock-leader { display:inline-flex; align-items:center; gap:5px; height:20px; padding:0 7px 0 4px; border:1px solid var(--dsw-alias-border-l1); border-radius:999px; color:var(--dsw-alias-label-secondary); font-size:10.5px; font-weight:550; line-height:1; white-space:nowrap; }
+.dx-lead-glyph { display:inline-flex; align-items:center; justify-content:center; flex:none; width:15px; height:15px; border-radius:50%; background:var(--dsw-alias-brand-primary); color:var(--dsw-alias-label-on-color,#fff); font-size:9px; font-weight:700; line-height:1; }
+.dx-lead-tag { box-sizing:border-box; display:inline-flex; align-items:center; gap:5px; height:22px; padding:0 8px 0 5px; border:1px solid var(--dsw-alias-border-l1); border-radius:999px; background:color-mix(in srgb,var(--dsw-alias-brand-primary) 8%,transparent); color:var(--dsw-alias-label-secondary); font:inherit; font-size:11px; line-height:1; white-space:nowrap; user-select:none; }
 .dx-dock-people { display:flex; align-items:center; gap:5px; min-width:0; }
 .dx-dock-avatars { display:flex; align-items:center; padding-left:1px; }
 .dx-dock-avatar-wrap { position:relative; display:inline-flex; margin-left:-5px; }
@@ -1745,6 +1775,7 @@ window.__ModuleLoader__.load({
         try {
           const response = await api(`sessions/${encodeURIComponent(sessionId)}/team`, { method: 'PUT', body: { teamId: teamId || null } })
           setView(response.session)
+          publishSessionView(sessionId, response.session)
           setActionError('')
           setNotice('')
           await reloadCatalog()
@@ -1779,6 +1810,10 @@ window.__ModuleLoader__.load({
             h(ExpertsIcon, { size: 14 }),
             h('span', { className: 'dx-dock-name', title: team.name }, team.name),
             h('span', { className: 'dx-dock-command' }, `/${team.command}`),
+            h('span', { className: 'dx-dock-leader', title: t('leader.title') },
+              h('span', { className: 'dx-lead-glyph', 'aria-hidden': true }, 'L'),
+              t('dock.leader'),
+            ),
           ),
           experts.length > 0 ? h('div', { className: 'dx-dock-people', role: 'group', 'aria-label': peopleLabel, title: peopleLabel },
             h('div', { className: 'dx-dock-avatars' },
@@ -1863,6 +1898,16 @@ window.__ModuleLoader__.load({
             ),
           ),
         ),
+      )
+    }
+
+    function TeamLeaderAction({ sessionId }) {
+      const t = useT()
+      const view = useSessionSnapshot(sessionId)
+      if (!view?.activeTeamId || !view?.isRoot || view?.direct?.expert) return null
+      return h('span', { className: 'dx-lead-tag', title: t('leader.title') },
+        h('span', { className: 'dx-lead-glyph', 'aria-hidden': true }, 'L'),
+        t('leader.badge'),
       )
     }
 
@@ -1964,6 +2009,7 @@ window.__ModuleLoader__.load({
         ctx.slots.inject('main', () => ctx.slots.register({ name: 'main', key: 'experts' }, ExpertsPage))
         ctx.slots.inject('conversation.input.dock', () => ctx.slots.register({ name: 'conversation.input.dock', id: 'experts-team', order: 15 }, ExpertsDock))
         ctx.slots.inject('conversation.chat.node', () => ctx.slots.register({ name: 'conversation.chat.node', key: 'expert-message' }, ExpertMessageNodeView))
+        ctx.slots.inject('conversation.chat.assistant-actions', () => ctx.slots.register({ name: 'conversation.chat.assistant-actions', id: 'pod-team-leader', order: 5 }, TeamLeaderAction))
         const triggers = ctx.get?.('inputTriggers') ?? ctx.inputTriggers
         if (triggers && typeof triggers.registerSource === 'function') {
           ctx.effect(() => triggers.registerSource(createTeamMentionSource()), 'dsh-experts: @team mentions')

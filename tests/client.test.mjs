@@ -76,6 +76,7 @@ test('client registers English-only copy, page, dock and expert chat renderer', 
     'main:experts',
     'conversation.input.dock:experts-team',
     'conversation.chat.node:expert-message',
+    'conversation.chat.assistant-actions:pod-team-leader',
   ])
   assert.equal(captured.definitions.length, 1)
   assert.equal(captured.definitions[0].kind, 'expert-message')
@@ -270,6 +271,22 @@ test('the team editor enforces the fixed eight-member cap in its controls', asyn
   assert.match(source, /disabled: !memberIds\.includes\(expert\.id\) && memberIds\.length >= maxMembers/)
   assert.match(source, /'editor\.membersCount': '\{count\}\/\{limit\} selected'/)
   assert.match(source, /'editor\.membersLimit': 'A team can contain at most \{limit\} experts\.'/)
+})
+
+test('the native lead is identified as Team leader in the dock and on its replies', async () => {
+  const source = await readFile(clientPath, 'utf8')
+  assert.match(source, /'dock\.leader': 'Team leader: Lead agent'/)
+  assert.match(source, /'leader\.badge': 'Team leader · Lead agent'/)
+  assert.match(source, /'leader\.title': 'Answered by the native DSH lead agent\. It leads the team and answers by default; mention an expert with @ to ask them directly\.'/)
+  assert.match(source, /function useSessionSnapshot\(sessionId\)/)
+  assert.match(source, /function TeamLeaderAction\(\{ sessionId \}\)/)
+  assert.match(source, /if \(!view\?\.activeTeamId \|\| !view\?\.isRoot \|\| view\?\.direct\?\.expert\) return null/)
+  assert.match(source, /className: 'dx-dock-leader', title: t\('leader\.title'\)/)
+  assert.match(source, /className: 'dx-lead-tag', title: t\('leader\.title'\)/)
+  assert.match(source, /id: 'pod-team-leader', order: 5/)
+  assert.match(source, /publishSessionView\(sessionId, payload\.session\)/)
+  assert.match(source, /publishSessionView\(sessionId, response\.session\)/)
+  assert.match(source, /\.dx-lead-tag \{[^}]*border-radius:999px/)
 })
 
 test('the /experts slash-menu row receives the Experts glyph in both themes', async () => {

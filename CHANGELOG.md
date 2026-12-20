@@ -2,6 +2,13 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project uses [Semantic Versioning](https://semver.org/).
 
+## [1.2.0] - 2026-12-20
+
+### Added
+
+- The active team dock now shows **Team leader: Lead agent**. The native DSH lead remains the default responder for plain team-chat messages, while mentioning an expert with `@handle` still asks that expert directly.
+- Native lead replies in a team chat carry a persistent **Team leader · Lead agent** badge, with a tooltip explaining that it is the main DSH agent and how to address an expert directly.
+
 ## [1.1.0] - 2026-12-20
 
 ### Added
