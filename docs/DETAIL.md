@@ -51,3 +51,14 @@ Expert replies are already visible to the user with the expert's identity. The r
 - The library holds at most 30 experts and 5 teams. These caps are fixed and not configurable. Experts can be reused across teams: five teams of six members can be filled with fewer than 30 experts. A team contains at most six experts, five specialists plus one leader, director or reviewer, and a chat can have at most 1 expert active at a time. Libraries from an earlier version that already exceed the expert or team cap remain readable and editable, but creating a new expert or team is blocked until the excess is deleted and the count is below the cap. The dashboard shows both counters and the team editor shows the member count against 6. Expert names are limited to 60 characters, roles to 120, instructions to 12,000 and memory to 50 notes of 500 characters. SVG avatars are limited to 256 KiB and raster avatars to 2 MiB; active SVG content and invalid images are rejected, and external SVG resources are rejected by a best-effort screen that decodes CSS escapes first. The browser renders SVG avatars only as a sandboxed image Blob.
 - A direct expert is an individual collaborator, not the lead of a team. A plugin reload stops a turn that is in progress; the conversation history and the link to the expert persist.
 - Saves merge onto the latest stored entry: a memory note added while an editor was open is kept, a team save only applies the fields it carries, and concurrent saves cannot create duplicate handles or team commands. Team members and the leader are revalidated inside the transaction, and an expert referenced by a concurrently saved team cannot be deleted. Stored session assignments are validated on load; a malformed store is quarantined instead of breaking native agent creation.
+
+## Related projects
+
+Other unofficial DeepSeek Harness projects from the same author:
+
+- [Translator](https://github.com/TheStreamCode/dsh-translator): translate between 187 languages with the active chat model.
+- [Quick Search](https://github.com/TheStreamCode/dsh-search): free-first web search with optional keyed engines, weather and scholar tools.
+- [Memory](https://github.com/TheStreamCode/dsh-memory): curated cross-session memory with automatic prompt recall.
+- [Prompt Enhancer](https://github.com/TheStreamCode/dsh-prompt-enhancer): rewrite a composer draft with the chat model or a pinned model.
+- [Muse Code for DeepSeek Harness](https://github.com/TheStreamCode/dsh-muse-code): Meta Muse Code subscription provider and device-code sign-in.
+- [Abyssal Whale](https://github.com/TheStreamCode/deepseek-harness-theme-abyssal-whale): an OLED-first static pixel-art theme with whale artwork and cobalt accents.
