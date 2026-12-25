@@ -72,7 +72,7 @@ const requiredFiles = [
   'scripts/check.mjs', 'tests/helpers.mjs', 'tests/avatars.test.mjs', 'tests/client.test.mjs',
   'tests/direct.test.mjs', 'tests/service.test.mjs',
   '.github/workflows/ci.yml', '.github/workflows/publish.yml',
-  '.github/ISSUE_TEMPLATE/bug_report.yml', '.github/pull_request_template.md',
+  '.github/ISSUE_TEMPLATE/bug_report.yml', '.github/PULL_REQUEST_TEMPLATE.md',
 ]
 for (const file of requiredFiles) assert.ok(existsSync(path.join(ROOT, file)), `required file ${file}`)
 assert.equal(existsSync(path.join(ROOT, 'test')), false, 'old test directory is gone')
@@ -263,11 +263,15 @@ for (const link of ['CONTRIBUTING.md', 'CHANGELOG.md', 'SECURITY.md', 'LICENSE',
   assert.ok(readme.includes(link), `README links ${link}`)
 }
 assert.match(readme, /unofficial community plugin/i)
-for (const heading of ['At a glance', 'Requirements and compatibility', 'Install', 'Limits', 'Development', 'Files', 'More DeepSeek Harness projects by TheStreamCode', 'License']) {
+for (const heading of ['Install', 'Quick start', 'Features', 'Requirements and compatibility', 'Configuration', 'Privacy and security', 'Troubleshooting', 'Development', 'Support', 'Contributing', 'License']) {
   assert.ok(readme.includes(`## ${heading}`), `README section: ${heading}`)
 }
+assert.ok(readme.includes('Maintained by Michael Gasperini (Mikesoft).'), 'README maintainer footer')
+const readmeWords = readme.replace(/```[\s\S]*?```/g, ' ').split(/\s+/).filter(Boolean).length
+assert.ok(readmeWords <= 1200, `README length ${readmeWords} words within the 1200-word plugin limit`)
+assert.equal(read('.github/CODEOWNERS').trim(), '* @TheStreamCode')
+const docs = readme + '\n' + read('docs/DETAIL.md')
 for (const phrase of [
-  '@thestreamcode/dsh-pod` 1.4.1',
   'DSH `0.3.0-rc.4` Desktop on Windows 11',
   '$DSH_HOME/storages/dsh-experts/',
   'Node.js 24',
@@ -281,7 +285,6 @@ for (const phrase of [
   'Generate another',
   'CC0 1.0',
   'live npm reinstall',
-  'no new live model round-trip',
   'on-demand registry check, not a background auto-install',
   '**Versions**',
   'https://github.com/TheStreamCode/dsh-translator',
@@ -292,13 +295,16 @@ for (const phrase of [
   'https://github.com/TheStreamCode/deepseek-harness-theme-abyssal-whale',
   'at most 6 experts',
   'five specialists plus one leader',
-  '30 experts',
+  'at most 30 experts',
   '5 teams',
   'only one expert can be active at a time',
   'choose the team leader',
   'crown icon',
 ]) {
-  assert.ok(readme.includes(phrase), `README covers: ${phrase}`)
+  assert.ok(docs.includes(phrase), `README or DETAIL covers: ${phrase}`)
+}
+for (const file of ['CODE_OF_CONDUCT.md', 'SUPPORT.md', 'AGENTS.md', 'TRADEMARKS.md', '.editorconfig', '.github/FUNDING.yml', '.github/ISSUE_TEMPLATE/feature_request.yml']) {
+  assert.ok(existsSync(path.join(ROOT, file)), `standard file ${file}`)
 }
 
 const changelog = read('CHANGELOG.md')
@@ -350,7 +356,7 @@ assert.ok(publishWorkflow.includes('node scripts/check.mjs'))
 assert.ok(publishWorkflow.includes('node --test'))
 assert.equal(/NODE_AUTH_TOKEN|NPM_TOKEN|_authToken|registry-url/.test(publishWorkflow), false, 'trusted publishing only, no npm token')
 
-const prTemplate = read('.github/pull_request_template.md')
+const prTemplate = read('.github/PULL_REQUEST_TEMPLATE.md')
 assert.ok(prTemplate.includes('npm run validate'))
 assert.ok(prTemplate.includes('CHANGELOG.md'))
 assert.ok(prTemplate.includes('memory notes'))
@@ -359,7 +365,7 @@ assert.ok(issueTemplate.includes('Pod'))
 assert.ok(issueTemplate.includes('synthetic'))
 
 const license = read('LICENSE')
-assert.match(license, /^MIT License\n\nCopyright \(c\) 2026 Michael Gasperini\n/)
+assert.match(license, /^MIT License\n\nCopyright \(c\) 2026 Michael Gasperini \(Mikesoft\)\n/)
 // These two scaffolding files stay in the repository but npm does not pack them,
 // so the same checks must still pass from an unpacked release tarball without them.
 if (existsSync(path.join(ROOT, '.gitattributes'))) {
@@ -385,7 +391,7 @@ const scanFiles = [
   'package.json', 'index.js', 'client.js', 'cordis.patch.yml', 'locale/en.json',
   'README.md', 'CONTRIBUTING.md', 'SECURITY.md', 'CHANGELOG.md', 'docs/DETAIL.md',
   '.gitignore', '.gitattributes', '.github/workflows/ci.yml', '.github/workflows/publish.yml',
-  '.github/ISSUE_TEMPLATE/bug_report.yml', '.github/pull_request_template.md',
+  '.github/ISSUE_TEMPLATE/bug_report.yml', '.github/PULL_REQUEST_TEMPLATE.md',
   ...walk('lib'), ...walk('tests'),
 ]
 for (const file of scanFiles.filter((entry) => existsSync(path.join(ROOT, entry)))) {
