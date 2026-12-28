@@ -1,6 +1,6 @@
 {
   "name": "@thestreamcode/dsh-pod",
-  "version": "1.4.3",
+  "version": "1.5.0",
   "type": "module",
   "description": "Pod: Experts for DeepSeek Harness. Persistent custom expert agents with direct chats, private memory, opt-in routines, Gaze 3D portraits and native Agent Teams collaboration.",
   "license": "MIT",
@@ -28,7 +28,7 @@
   },
   "engines": {
     "node": ">=24",
-    "dsh": "^0.3.0-rc.4"
+    "dsh": "^0.4.0-rc.1"
   },
   "publishConfig": {
     "access": "public"

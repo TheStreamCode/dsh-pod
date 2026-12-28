@@ -36,7 +36,7 @@ export async function createHarness(options = {}) {
   const commands = new Map()
   const registeredCommands = []
   const children = new Map()
-  const calls = { startActivation: [], sendMessage: [], selectModel: [], steer: [], enabled: [], agentCreate: [], agentResume: [], directModelSelect: [] }
+  const calls = { startActivation: [], sendMessage: [], selectModel: [], steer: [], enabled: [], agentCreate: [], agentResume: [], directModelSelect: [], workspaceAttach: [] }
   const models = new Map(options.models ?? [['p', ['m1', 'm2']]])
   let enabled = false
   let rootModel = options.rootModel ?? { provider: 'p', model: 'm1', reasoningEffort: 'high' }
@@ -50,6 +50,47 @@ export async function createHarness(options = {}) {
     session: { header: { cwd: options.cwd ?? rootDir } },
   }
   agents.set(root.id, root)
+
+  const workspaceOptions = options.workspaces === undefined
+    ? [{ id: 'ws-root', title: 'Root', directories: [rootDir], sessionIds: [] }]
+    : options.workspaces
+  const environments = new Map()
+  const workspaceRecords = Array.isArray(workspaceOptions)
+    ? workspaceOptions.map(workspace => {
+      const defaultEnvironmentId = workspace.defaultEnvironmentId ?? `${workspace.id}-env`
+      const directories = workspace.directories ?? (workspace.main ? [workspace.main] : [rootDir])
+      environments.set(defaultEnvironmentId, {
+        id: defaultEnvironmentId,
+        resources: directories.map(directory => ({ kind: 'dir', path: directory })),
+      })
+      const record = {
+        id: workspace.id,
+        title: workspace.title ?? workspace.id,
+        defaultEnvironmentId,
+        sessionIds: [...(workspace.sessionIds ?? [])],
+        async attachSession(sessionId) {
+          calls.workspaceAttach.push({ workspaceId: record.id, sessionId })
+          record.sessionIds = [sessionId, ...record.sessionIds]
+        },
+      }
+      return record
+    })
+    : []
+  const workspaceRegistry = Array.isArray(workspaceOptions)
+    ? {
+      archivedSessionIds: [],
+      list: () => workspaceRecords,
+      get: id => workspaceRecords.find(workspace => workspace.id === id),
+      environments: {
+        get(id) { return environments.get(id) },
+        mainDirectory(id) {
+          const environment = environments.get(id)
+          if (!environment) throw new Error(`unknown environment ${id}`)
+          return environment.resources[0].path
+        },
+      },
+    }
+    : undefined
 
   const generationCalls = []
   let generationResponse = options.generation ?? JSON.stringify({
@@ -234,6 +275,7 @@ export async function createHarness(options = {}) {
         workingDirectory: { get: session => session?.header?.cwd, defaultDirectory: options.cwd ?? rootDir },
         agentDefaultModel: { currentSelection: () => 'defaultModel' in options ? options.defaultModel : { provider: 'p', model: 'm1' } },
         schedule: options.schedule === false ? undefined : schedule,
+        workspaceRegistry,
       }[name]
     },
     on(name, handler) { emitter.on(name, handler); return () => emitter.off(name, handler) },
@@ -246,6 +288,7 @@ export async function createHarness(options = {}) {
 
   return {
     rootDir, store, service, root, children, calls, commands, registeredCommands, agents, llm, emitter, directAgents, scheduleEntries, scheduleCalls, generationCalls,
+    workspaces: workspaceRecords, environments, workspaceRegistry,
     setGeneration(value) { generationResponse = value },
     setGenerationReason(reason) { generationReason = reason },
     setRootModel(model) { rootModel = model },

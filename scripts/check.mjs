@@ -18,7 +18,7 @@ assert.equal(pkg.author, 'Michael Gasperini')
 assert.equal('private' in pkg, false, 'publishable package')
 assert.match(pkg.description, /^Pod: Experts for DeepSeek Harness\./)
 assert.equal(pkg.engines?.node, '>=24')
-assert.equal(pkg.engines?.dsh, '^0.3.0-rc.4')
+assert.equal(pkg.engines?.dsh, '^0.4.0-rc.1')
 assert.equal(pkg.publishConfig?.access, 'public')
 assert.equal(pkg.repository?.url, `git+https://github.com/${REPO}.git`)
 assert.equal(pkg.bugs?.url, `https://github.com/${REPO}/issues`)
@@ -192,6 +192,8 @@ assert.ok(serviceSource.includes('provider: this.limits.spawnProvider'), 'delega
 assert.ok(serviceSource.includes("delivery: 'parent'"))
 assert.ok(serviceSource.includes("deny: [TOOL_ADMIN, TOOL_DELEGATE]"), 'experts cannot manage the roster or delegate')
 assert.ok(serviceSource.includes('schedule.create'), 'routines use the native schedule service')
+assert.ok(serviceSource.includes('environments.mainDirectory') && serviceSource.includes('environments.get'), 'workspace resolution uses DSH 0.4 environments')
+assert.equal(serviceSource.includes('workspace.path'), false, 'workspace resolution does not read removed Workspace.path')
 
 const promptsSource = read('lib/prompts.js')
 assert.ok(promptsSource.includes('fresh context and cannot see this chat or its transcript'))
@@ -220,6 +222,7 @@ assert.ok(modelsSource.includes('allowedRoutes'))
 
 const client = read('client.js')
 assert.equal((client.match(/window\.__ModuleLoader__\.load\(/g) ?? []).length, 1)
+assert.ok(client.includes("ctx.inject(['inputTriggers']"), 'mention sources wait for the optional input trigger service')
 assert.ok(client.includes("id: '@thestreamcode/dsh-pod'"))
 assert.ok(client.includes("const API_BASE = 'api/dsh-experts'"))
 assert.ok(client.includes("'page.nav': 'Pod'"))
@@ -272,10 +275,10 @@ assert.ok(readmeWords <= 1200, `README length ${readmeWords} words within the 12
 assert.equal(read('.github/CODEOWNERS').trim(), '* @TheStreamCode')
 const docs = readme + '\n' + read('docs/DETAIL.md')
 for (const phrase of [
-  'DSH `0.3.0-rc.4` Desktop on Windows 11',
+  'DSH `0.4.0-rc.1` Web, Windows 11',
   '$DSH_HOME/storages/dsh-experts/',
   'Node.js 24',
-  '^0.3.0-rc.4',
+  '^0.4.0-rc.1',
   'no built-in network client',
   'fresh `spawn`',
   'expert_delegate',

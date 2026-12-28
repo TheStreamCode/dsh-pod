@@ -48,18 +48,19 @@ The full guide, including conversations, delegation, routines, chat presentation
 - **Private memory**: an optional notebook used only in direct expert chats through `expert_memory`, editable in the expert editor and never injected into team chats.
 - **Routines**: opt-in daily or weekly prompts delivered through DSH's native schedule service to an expert's direct chat, with pause, resume, run-now and delete controls.
 - **Gaze 3D portraits**: 32 bundled animated DiceBear characters licensed CC0 1.0 (source and license in [assets/gaze-3d/manifest.json](assets/gaze-3d/manifest.json)), plus uploads, pasted SVG and workspace image import.
-- **Chat rendering**: expert replies appear as full-width, borderless messages with the circular portrait, name and role, built from existing native agent messages.
+- **Chat rendering**: expert replies appear as full-width, borderless messages with the circular portrait, name and role.
 
 ## Requirements and compatibility
 
-- DeepSeek Harness `0.3.0-rc.4` (0.3.x); the package declares `engines.dsh: "^0.3.0-rc.4"`.
+- DeepSeek Harness `0.4.0-rc.1` (0.4.x); the package declares `engines.dsh: "^0.4.0-rc.1"`.
 - Node.js 24 or newer; there are no runtime dependencies and no build step.
-- Verified in DSH `0.3.0-rc.4` Desktop on Windows 11. Other hosts and platforms have not been verified.
-- Chats, delegation and AI drafts use DSH's native agent, Agent Teams, subagent and model services, so a configured model provider is required. Routines require the native schedule service.
+- Verified on DSH `0.4.0-rc.1` Web, Windows 11; other hosts and platforms are unverified.
+- Direct expert chats start in the workspace environment's main directory and attach by workspace id; at least one DSH workspace is required.
+- Chats, delegation and AI drafts require a configured DSH model provider; routines require the native schedule service.
 
 ## Configuration
 
-The `dsh-experts` row in `cordis.patch.yml` accepts optional limits; invalid values fall back to the default.
+The `dsh-experts` row in `cordis.patch.yml` accepts optional limits; invalid values use defaults.
 
 | Key | Default | Maximum | Meaning |
 | --- | --- | --- | --- |

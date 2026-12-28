@@ -2064,10 +2064,17 @@ window.__ModuleLoader__.load({
         ctx.slots.inject('conversation.input.dock', () => ctx.slots.register({ name: 'conversation.input.dock', id: 'experts-team', order: 15 }, ExpertsDock))
         ctx.slots.inject('conversation.chat.node', () => ctx.slots.register({ name: 'conversation.chat.node', key: 'expert-message' }, ExpertMessageNodeView))
         ctx.slots.inject('conversation.chat.assistant-actions', () => ctx.slots.register({ name: 'conversation.chat.assistant-actions', id: 'pod-team-leader', order: 5 }, TeamLeaderAction))
-        const triggers = ctx.get?.('inputTriggers') ?? ctx.inputTriggers
-        if (triggers && typeof triggers.registerSource === 'function') {
-          ctx.effect(() => triggers.registerSource(createTeamMentionSource()), 'dsh-experts: @team mentions')
-          ctx.effect(() => triggers.registerSource(createExpertMentionSource()), 'dsh-experts: @mentions')
+        const attachMentionSources = (owner, triggers) => {
+          if (!triggers || typeof triggers.registerSource !== 'function') return
+          owner.effect(() => triggers.registerSource(createTeamMentionSource()), 'dsh-experts: @team mentions')
+          owner.effect(() => triggers.registerSource(createExpertMentionSource()), 'dsh-experts: @mentions')
+        }
+        if (typeof ctx.inject === 'function') {
+          ctx.inject(['inputTriggers'], scope => {
+            attachMentionSources(scope, scope.inputTriggers ?? scope.get?.('inputTriggers'))
+          })
+        } else {
+          attachMentionSources(ctx, ctx.get?.('inputTriggers') ?? ctx.inputTriggers)
         }
       },
     }

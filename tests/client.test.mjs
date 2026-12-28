@@ -40,16 +40,15 @@ async function loadClient(fetchImpl = async () => { throw new Error('not used') 
             register(registration) { captured.slots.push(registration); return () => {} },
           },
           effect(fn) { return fn() },
-          get(name) {
-            if (name === 'inputTriggers') return {
-              registerSource(source) {
-                captured.mentionSources.push(source)
-                captured.mentionSource = source
-                return () => {}
-              },
-            }
-            return undefined
+          inputTriggers: {
+            registerSource(source) {
+              captured.mentionSources.push(source)
+              captured.mentionSource = source
+              return () => {}
+            },
           },
+          inject(_dependencies, callback) { callback(ctx) },
+          get() { return undefined },
         }
         plugin.apply(ctx)
         captured.plugin = plugin

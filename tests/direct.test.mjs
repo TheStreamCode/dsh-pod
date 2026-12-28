@@ -383,3 +383,45 @@ test('AI generation reports provider, empty, truncated and invalid drafts withou
   const noLlm = await createHarness({ llm: false })
   await assert.rejects(() => noLlm.service.generateExpertDraft({ prompt: 'A careful editor.' }), /not available/)
 })
+
+test('direct chats resolve DSH 0.4 workspace environments and attach to the selected workspace', async () => {
+  const mainA = join(tmpdir(), 'dsh-experts-ws-a-main')
+  const extraA = join(tmpdir(), 'dsh-experts-ws-a-extra')
+  const mainB = join(tmpdir(), 'dsh-experts-ws-b-main')
+  const extraB = join(tmpdir(), 'dsh-experts-ws-b-extra')
+  const h = await createHarness({
+    workspaces: [
+      { id: 'ws_a', title: 'Alpha', directories: [mainA, extraA], sessionIds: [] },
+      { id: 'ws_b', title: 'Beta', directories: [mainB, extraB], sessionIds: ['existing', 'second'] },
+    ],
+  })
+  try {
+    const expert = await h.service.saveExpert({ name: 'Ada Lovelace', role: 'Analyst', instructions: 'Design experiments.' })
+
+    const selected = await h.service.openDirectChat(expert.id, { mode: 'new', workspaceId: 'ws_a' })
+    assert.equal(h.calls.agentCreate.at(-1).meta.cwd, mainA, 'workspace id starts in its environment main directory')
+    assert.deepEqual(h.calls.workspaceAttach.at(-1), { workspaceId: 'ws_a', sessionId: selected.sessionId })
+
+    const secondary = await h.service.openDirectChat(expert.id, { mode: 'new', cwd: extraB })
+    assert.equal(h.calls.agentCreate.at(-1).meta.cwd, mainB, 'a secondary folder still resolves its workspace')
+    assert.deepEqual(h.calls.workspaceAttach.at(-1), { workspaceId: 'ws_b', sessionId: secondary.sessionId })
+
+    const preferred = await h.service.openDirectChat(expert.id, { mode: 'new', cwd: join(tmpdir(), 'unregistered') })
+    assert.equal(h.calls.agentCreate.at(-1).meta.cwd, mainB, 'the workspace with the most sessions is preferred')
+    assert.equal(h.calls.workspaceAttach.at(-1).workspaceId, 'ws_b')
+
+    await assert.rejects(() => h.service.openDirectChat(expert.id, { mode: 'new', workspaceId: 'missing' }), error => error.status === 404 && /not found/.test(error.message))
+  } finally {
+    h.dispose()
+  }
+})
+
+test('direct chats require a registered DSH 0.4 workspace when the workspace list is present', async () => {
+  const h = await createHarness({ workspaces: [] })
+  try {
+    const expert = await h.service.saveExpert({ name: 'Ada Lovelace', role: 'Analyst', instructions: 'Design experiments.' })
+    await assert.rejects(() => h.service.openDirectChat(expert.id, { mode: 'new' }), error => error.status === 409 && /Choose a DSH workspace/.test(error.message))
+  } finally {
+    h.dispose()
+  }
+})

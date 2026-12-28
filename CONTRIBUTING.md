@@ -27,7 +27,7 @@ node --test
 
 `npm run validate` runs both. The checks cover the manifest, package contents, syntax, docs, Pod invariants, asset manifest and workflows. The tests use temporary directories and synthetic experts, teams, memory notes and routine prompts with mocked DSH services. They do not call the network, do not reinstall the package from npm and do not run a live model round-trip. Please also check UI or runtime changes in a real DSH client, with the DSH version, operating system and window size in the pull request.
 
-The Host is plain Node ESM with no dependencies. The client is one plain browser module loaded through `window.__ModuleLoader__`; it must not import `@deepseek-ai/*` packages directly. DSH `0.3.0-rc.4` is the API target; verify hooks, slots and service names against the installed documentation before changing them.
+The Host is plain Node ESM with no dependencies. The client is one plain browser module loaded through `window.__ModuleLoader__`; it must not import `@deepseek-ai/*` packages directly. DSH `0.4.0-rc.1` is the API target; verify hooks, slots and service names against the installed documentation before changing them.
 
 ## Pull requests
 

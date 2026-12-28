@@ -2,6 +2,17 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project uses [Semantic Versioning](https://semver.org/).
 
+## [1.5.0] - 2026-12-28
+
+### Fixed
+
+- Direct expert chats resolve DSH `0.4` workspace environments instead of the removed `Workspace.path`: a new chat starts in the selected workspace's main directory and attaches by workspace id, including multi-folder environments, secondary-folder directories and workspaces sharing a directory.
+- `@` team and expert mentions wait for the optional `inputTriggers` service through Cordis injection, so they register even when the service activates after Pod.
+
+### Changed
+
+- DSH `0.4.0-rc.1` compatibility: `engines.dsh` is now `^0.4.0-rc.1`. CI workflows use `actions/checkout@v7` and `actions/setup-node@v7`.
+
 ## [1.4.3] - 2026-12-20
 
 ### Changed
