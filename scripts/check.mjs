@@ -36,13 +36,14 @@ for (const keyword of ['deepseek-harness', 'dsh', 'dsh-plugin', 'pod', 'experts'
 
 assert.equal(pkg.dsh?.bundle?.patch, './cordis.patch.yml')
 assert.equal(pkg.dsh?.client?.platform, 'web')
-assert.equal(pkg.dsh?.client?.immediately, true)
+assert.equal(pkg.dsh?.client?.immediately, undefined, 'client bundle is not stage-one prefetched')
 assert.deepEqual(pkg.dsh?.client?.inject, [
   '@deepseek-ai/dsh-client-ui-renderer',
   '@deepseek-ai/dsh-client-ui-layout',
   '@deepseek-ai/dsh-client-ui-sidebar',
   '@deepseek-ai/dsh-client-ui-conversation',
   '@deepseek-ai/dsh-client-ui-chat',
+  '@deepseek-ai/dsh-client-ui-workspace',
   '@deepseek-ai/dsh-client-locale',
 ], 'Pod client inject list is preserved')
 

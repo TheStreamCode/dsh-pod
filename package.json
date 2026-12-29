@@ -1,6 +1,6 @@
 {
   "name": "@thestreamcode/dsh-pod",
-  "version": "1.5.0",
+  "version": "1.5.1",
   "type": "module",
   "description": "Pod: Experts for DeepSeek Harness. Persistent custom expert agents with direct chats, private memory, opt-in routines, Gaze 3D portraits and native Agent Teams collaboration.",
   "license": "MIT",
@@ -53,6 +53,11 @@
     "scripts",
     "tests",
     ".github",
+    ".editorconfig",
+    "AGENTS.md",
+    "CODE_OF_CONDUCT.md",
+    "SUPPORT.md",
+    "TRADEMARKS.md",
     "CONTRIBUTING.md",
     "CHANGELOG.md",
     "SECURITY.md",
@@ -65,13 +70,13 @@
     },
     "client": {
       "platform": "web",
-      "immediately": true,
       "inject": [
         "@deepseek-ai/dsh-client-ui-renderer",
         "@deepseek-ai/dsh-client-ui-layout",
         "@deepseek-ai/dsh-client-ui-sidebar",
         "@deepseek-ai/dsh-client-ui-conversation",
         "@deepseek-ai/dsh-client-ui-chat",
+        "@deepseek-ai/dsh-client-ui-workspace",
         "@deepseek-ai/dsh-client-locale"
       ]
     }
